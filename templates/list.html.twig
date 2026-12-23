@@ -2,14 +2,13 @@
 
 {% block title %}{{ 'hg_notification.title'|trans }}{% endblock %}
 
-{% block navbar_title %}
-    <div class="navbar-brand">{{ 'hg_notification.title'|trans }}</div>
-{% endblock %}
+{# the header of the Sonata pages puts it into its own navbar-brand #}
+{% block navbar_title %}{{ 'hg_notification.title'|trans }}{% endblock %}
 
 {% block sonata_breadcrumb %}
     <div class="hidden-xs">
         <ol class="nav navbar-top-links breadcrumb">
-            <li><a href="{{ path('sonata_admin_dashboard') }}"><i class="fas fa-home" aria-hidden="true"></i></a></li>
+            <li><a href="{{ path('sonata_admin_dashboard') }}">{{ 'link_breadcrumb_dashboard'|trans({}, 'SonataAdminBundle')|raw }}</a></li>
             <li class="active"><span>{{ 'hg_notification.title'|trans }}</span></li>
         </ol>
     </div>
