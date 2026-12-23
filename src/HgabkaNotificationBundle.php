@@ -2,16 +2,34 @@
 
 namespace Hgabka\NotificationBundle;
 
+use Hgabka\CronBundle\Alert\JobAlertEvent;
+use Hgabka\NodeBundle\LinkCheck\LinksCheckedEvent;
+use Hgabka\NotificationBundle\Source\BrokenLinksListener;
+use Hgabka\NotificationBundle\Source\CronAlertListener;
 use Hgabka\NotificationBundle\Source\ExceptionListener;
+use Hgabka\NotificationBundle\Source\MailFailureListener;
 use Hgabka\NotificationBundle\Source\MessengerFailureListener;
+use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\Mailer\Event\FailedMessageEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 
 class HgabkaNotificationBundle extends AbstractBundle
 {
+    /** the name of the source => its listener and the event it needs */
+    private const array SOURCES = [
+        'exceptions' => [ExceptionListener::class, ExceptionEvent::class],
+        'messenger' => [MessengerFailureListener::class, WorkerMessageFailedEvent::class],
+        'cron' => [CronAlertListener::class, JobAlertEvent::class],
+        'mail' => [MailFailureListener::class, FailedMessageEvent::class],
+        'links' => [BrokenLinksListener::class, LinksCheckedEvent::class],
+    ];
+
     protected string $extensionAlias = 'hgabka_notification';
 
     public function configure(DefinitionConfigurator $definition): void
@@ -35,30 +53,11 @@ class HgabkaNotificationBundle extends AbstractBundle
                 ->arrayNode('sources')
                     ->addDefaultsIfNotSet()
                     ->children()
-                        ->arrayNode('exceptions')
-                            ->info('Errors of the requests (not found, denied and bad request are not errors)')
-                            ->canBeEnabled()
-                            ->children()
-                                ->scalarNode('role')->info('Who sees them; empty: the default_role')->defaultNull()->end()
-                                ->arrayNode('users')
-                                    ->info('User identifiers: only they see them, the role does not count')
-                                    ->scalarPrototype()->end()
-                                    ->defaultValue([])
-                                ->end()
-                            ->end()
-                        ->end()
-                        ->arrayNode('messenger')
-                            ->info('Messages that failed for good (no more retries)')
-                            ->canBeDisabled()
-                            ->children()
-                                ->scalarNode('role')->info('Who sees them; empty: the default_role')->defaultNull()->end()
-                                ->arrayNode('users')
-                                    ->info('User identifiers: only they see them, the role does not count')
-                                    ->scalarPrototype()->end()
-                                    ->defaultValue([])
-                                ->end()
-                            ->end()
-                        ->end()
+                        ->append($this->source('exceptions', false, 'Errors of the requests (not found, denied and bad request are not errors)'))
+                        ->append($this->source('messenger', true, 'Messages that failed for good (no more retries)'))
+                        ->append($this->source('cron', true, 'Scheduled jobs in trouble (hgabka/cron-bundle)'))
+                        ->append($this->source('mail', true, 'Mails the transport could not send'))
+                        ->append($this->source('links', true, 'Broken links of the content (hgabka/node-bundle)'))
                     ->end()
                 ->end()
             ->end()
@@ -70,23 +69,23 @@ class HgabkaNotificationBundle extends AbstractBundle
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        $container->parameters()
+        $parameters = $container->parameters()
             ->set('hgabka_notification.default_role', $config['default_role'])
             ->set('hgabka_notification.retention_days', $config['retention_days'])
-            ->set('hgabka_notification.exceptions.role', $config['sources']['exceptions']['role'])
-            ->set('hgabka_notification.exceptions.users', $config['sources']['exceptions']['users'])
-            ->set('hgabka_notification.messenger.role', $config['sources']['messenger']['role'])
-            ->set('hgabka_notification.messenger.users', $config['sources']['messenger']['users'])
         ;
 
         $container->import('../config/services.php');
 
-        if ($config['sources']['exceptions']['enabled']) {
-            $container->services()->set(ExceptionListener::class)->autowire()->autoconfigure();
-        }
-
-        if ($config['sources']['messenger']['enabled'] && class_exists(WorkerMessageFailedEvent::class)) {
-            $container->services()->set(MessengerFailureListener::class)->autowire()->autoconfigure();
+        foreach (self::SOURCES as $name => [$listener, $event]) {
+            $source = $config['sources'][$name];
+            $parameters
+                ->set(sprintf('hgabka_notification.%s.role', $name), $source['role'])
+                ->set(sprintf('hgabka_notification.%s.users', $name), $source['users'])
+            ;
+            // only where what it listens to is installed
+            if ($source['enabled'] && class_exists($event)) {
+                $container->services()->set($listener)->autowire()->autoconfigure();
+            }
         }
     }
 
@@ -113,5 +112,22 @@ class HgabkaNotificationBundle extends AbstractBundle
         if ($header) {
             $container->extension('twig', ['paths' => [__DIR__ . '/../templates/sonata' => 'SonataAdmin']]);
         }
+    }
+
+    private function source(string $name, bool $enabled, string $info): ArrayNodeDefinition
+    {
+        $node = new TreeBuilder($name)->getRootNode();
+        $node->info($info);
+        $enabled ? $node->canBeDisabled() : $node->canBeEnabled();
+        $node->children()
+            ->scalarNode('role')->info('Who sees them; empty: the default_role')->defaultNull()->end()
+            ->arrayNode('users')
+                ->info('User identifiers: only they see them, the role does not count')
+                ->scalarPrototype()->end()
+                ->defaultValue([])
+            ->end()
+        ->end();
+
+        return $node;
     }
 }

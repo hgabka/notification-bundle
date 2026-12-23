@@ -32,17 +32,22 @@
         "symfony/twig-bundle": "^7.3|^8.0"
     },
     "require-dev": {
+        "hgabka/cron-bundle": "^8.14",
+        "hgabka/node-bundle": "^8.22",
         "hgabka/utils-bundle": "^8.16.0",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-doctrine": "^2.1",
         "phpunit/phpunit": "^11.0|^12.0|^13.0",
+        "symfony/mailer": "^7.3|^8.0",
         "symfony/messenger": "^7.3|^8.0",
         "symfony/translation": "^7.3|^8.0",
         "symfony/yaml": "^7.3|^8.0"
     },
     "suggest": {
-        "hgabka/cron-bundle": "Runs the pruning of old notifications",
-        "symfony/messenger": "Tells about the messages that failed for good"
+        "hgabka/cron-bundle": "Tells about scheduled jobs in trouble, and runs the pruning of old notifications",
+        "symfony/messenger": "Tells about the messages that failed for good",
+        "hgabka/node-bundle": "Tells about broken links of the content",
+        "symfony/mailer": "Tells about mails that could not be sent"
     },
     "autoload": {
         "psr-4": {
@@ -129,6 +134,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/hgabka/simple-content-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/cron-bundle.git"
         }
     ]
 }

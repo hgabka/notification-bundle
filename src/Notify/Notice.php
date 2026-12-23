@@ -19,6 +19,8 @@ final readonly class Notice
      * @param iterable<string|UserInterface> $recipients      users or their identifiers: only they see it
      * @param null|string                    $detail          a short line; no personal data
      * @param bool                           $renew           unread again at every notice (an event, not a lasting trouble)
+     * @param bool                           $standing        a state reported again and again: not counted, and unread again only
+     *                                                        when the params or a worse severity say it has changed
      */
     public function __construct(
         public string $key,
@@ -32,6 +34,7 @@ final readonly class Notice
         public ?string $detail = null,
         public string $domain = 'messages',
         public bool $renew = false,
+        public bool $standing = false,
     ) {
     }
 }

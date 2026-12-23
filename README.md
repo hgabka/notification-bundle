@@ -147,6 +147,18 @@ A csengő a 10 legfrissebb nyitott ügyet mutatja, és percenként frissül. A l
 
 ## Beépített források
 
+| Forrás | Alapból | Mi kell hozzá | Mikor szól, mikor záródik |
+|---|---|---|---|
+| `cron` | be | `hgabka/cron-bundle` ^8.14 | ütemezett feladat hibázott, időtúllépett, összeomlott vagy késik; lezárul, ha rendbe jött |
+| `mail` | be | `symfony/mailer` | a levelező nem tudott elküldeni egy levelet (bárki küldte); kézzel zárható |
+| `links` | be | `hgabka/node-bundle` ^8.22 | a `hgabka:links:check` törött linket talált; csak a lista változásakor lesz újra olvasatlan, lezárul, ha nincs több |
+| `messenger` | be | `symfony/messenger` | egy üzenet véglegesen elbukott; kézzel zárható |
+| `exceptions` | **ki** | | a kérések hibái; kézzel zárható |
+
+Mindegyiknek van `enabled`, `role` és `users` beállítása. A törött linkeket érdemes a szerkesztőknek adni (`links: { role: ... }` a projekt saját szerepkörével).
+
+Kódból küldött „állapot” jellegű értesítéshez a `Notice` `standing: true` mezője való: nem számlál, és csak akkor lesz újra olvasatlan, ha a `params` változott, vagy súlyosabb lett.
+
 **Kivételek** (alapból kikapcsolva): a kérések hibái, ugyanarról a `kernel.exception` eseményről, amelyet a `hgabka/logger-bundle` kivétel-értesítője is figyel (a logger bundle nem kell hozzá, és a beállításai erre nem hatnak). A kód egy helyén dobott, azonos osztályú kivétel egy sor, számlálóval. A 4xx hibák (nem található, tiltott, hibás kérés) nem kerülnek be. A kivétel szövege sem, csak az osztálya, a fájl és a sor. A logger `trigger()` metódusának kézi hívásai nem jelennek meg.
 
 ```yaml
@@ -174,6 +186,9 @@ hgabka_notification:
             enabled: false
             role: ~
             users: []
+        cron: { enabled: true }
+        mail: { enabled: true }
+        links: { enabled: true, role: ~ }
         messenger:
             enabled: true
             role: ~                  # üresen a default_role

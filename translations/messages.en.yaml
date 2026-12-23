@@ -10,6 +10,13 @@ hg_notification:
     resolve_help: Dealt with; it leaves the bell of everyone
     resolved: Closed
     source:
+        mail: 'A mail could not be sent'
+        links: 'Broken links in the content: %links%'
+        cron:
+            failed: 'The scheduled job failed: %job%'
+            timeout: 'The scheduled job timed out: %job%'
+            crashed: 'The scheduled job crashed: %job%'
+            overdue: 'The scheduled job is overdue: %job%'
         exception: 'Error of a page: %exception%'
         messenger: 'A background task failed: %message%'
     cron:

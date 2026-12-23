@@ -10,6 +10,13 @@ hg_notification:
     resolve_help: Elintézve; mindenkinek eltűnik a csengőből
     resolved: Lezárva
     source:
+        mail: 'Nem ment ki e-mail'
+        links: 'Törött linkek a tartalomban: %links%'
+        cron:
+            failed: 'Az ütemezett feladat hibázott: %job%'
+            timeout: 'Az ütemezett feladat túllépte az időkorlátot: %job%'
+            crashed: 'Az ütemezett feladat összeomlott: %job%'
+            overdue: 'Az ütemezett feladat késik: %job%'
         exception: 'Hiba az oldalon: %exception%'
         messenger: 'Háttérfeladat hibázott: %message%'
     cron:

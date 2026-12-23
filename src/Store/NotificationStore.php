@@ -44,7 +44,7 @@ class NotificationStore
         $this->connection->transactional(function () use ($notice, $role, $users): void {
             $now = $this->clock->now();
             $open = $this->connection->fetchAssociative(
-                'SELECT id, severity, occurrences, renewed_occurrence, updated_at FROM ' . self::TABLE . ' WHERE notice_key = ? AND resolved_at IS NULL ORDER BY id DESC',
+                'SELECT id, severity, occurrences, renewed_occurrence, params, updated_at FROM ' . self::TABLE . ' WHERE notice_key = ? AND resolved_at IS NULL ORDER BY id DESC',
                 [$notice->key]
             );
             $data = [
@@ -62,7 +62,13 @@ class NotificationStore
             ];
             $types = ['params' => Types::JSON, 'route_params' => Types::JSON, 'updated_at' => Types::DATETIME_IMMUTABLE, 'created_at' => Types::DATETIME_IMMUTABLE];
 
-            if (false !== $open) {
+            if (false !== $open && $notice->standing) {
+                $data['occurrences'] = (int) $open['occurrences'];
+                $data['renewed_occurrence'] = (int) $open['renewed_occurrence'];
+                if ($notice->severity->value > (int) $open['severity'] || (array) json_decode((string) $open['params'], true) !== $notice->params) {
+                    $this->connection->delete(self::READ, ['notification_id' => (int) $open['id']]);
+                }
+            } elseif (false !== $open) {
                 $last = $this->date((string) $open['updated_at']);
                 $renew = $notice->renew || $notice->severity->value > (int) $open['severity'] || $last <= $now->modify(self::REMIND_AFTER);
                 $data['renewed_occurrence'] = $renew ? $data['occurrences'] : (int) $open['renewed_occurrence'];
