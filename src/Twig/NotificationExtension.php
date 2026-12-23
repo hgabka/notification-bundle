@@ -2,10 +2,13 @@
 
 namespace Hgabka\NotificationBundle\Twig;
 
+use DateTimeInterface;
 use Hgabka\NotificationBundle\Store\NotificationStore;
+use IntlDateFormatter;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Throwable;
+use Twig\Attribute\AsTwigFilter;
 use Twig\Attribute\AsTwigFunction;
 use Twig\Environment;
 
@@ -17,6 +20,15 @@ final readonly class NotificationExtension
         private UrlGeneratorInterface $urls,
         private ?LoggerInterface $logger = null,
     ) {
+    }
+
+    /**
+     * With the month written out, in the order of the language: "2026. december 1. 10:00".
+     */
+    #[AsTwigFilter('hg_notification_date')]
+    public function date(DateTimeInterface $date, string $locale): string
+    {
+        return (string) IntlDateFormatter::formatObject($date, [IntlDateFormatter::LONG, IntlDateFormatter::SHORT], $locale);
     }
 
     /**

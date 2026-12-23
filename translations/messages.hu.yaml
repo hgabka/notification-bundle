@@ -4,6 +4,7 @@ hg_notification:
     empty: Nincs értesítés.
     open: Nyitott
     with_resolved: Lezártakkal együtt
+    read: Olvasott
     read_all: Mind olvasott
     resolve: Lezárás
     resolve_help: Elintézve; mindenkinek eltűnik a csengőből

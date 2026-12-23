@@ -4,7 +4,7 @@ Admin értesítések Sonata Adminhoz: csengő a fejlécben olvasatlan számlál�
 
 ## Telepítés
 
-PHP 8.4, Symfony 7.3 vagy 8, Doctrine és Sonata Admin kell hozzá. A csomag a GitHubról települ:
+PHP 8.4, Symfony 7.3 vagy 8, Doctrine, Sonata Admin és az `intl` bővítmény kell hozzá. A csomag a GitHubról települ:
 
 ```json
 "repositories": [
@@ -64,6 +64,8 @@ $notifier->notify(new Notice(
 - `renew` nélkül egy tartós hiba csak akkor lesz újra olvasatlan, ha súlyosabb lett, vagy egy napnál régebben szólt.
 - A metódusok nem dobnak kivételt (a hiba a naplóba kerül), és nem hívnak `flush()`-t: a küldő módosításait nem érintik.
 - A `detail` rövid összefoglaló, személyes adat ne kerüljön bele.
+
+A listában csak az az értesítés link, amelyiknek van `route`-ja; a többit az „Olvasott” gomb veszi ki az olvasatlanok közül.
 
 ## Beépített forrás
 

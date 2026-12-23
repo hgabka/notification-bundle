@@ -32,13 +32,24 @@
                     {% for notification in notifications %}
                         <tr>
                             <td>
-                                <a href="{{ path('hgabka_notification_open', {id: notification.id}) }}">{{ include('@HgabkaNotification/_item.html.twig') }}</a>
+                                {# a link only where there is somewhere to go #}
+                                {% if notification.route %}
+                                    <a href="{{ path('hgabka_notification_open', {id: notification.id}) }}">{{ include('@HgabkaNotification/_item.html.twig') }}</a>
+                                {% else %}
+                                    {{ include('@HgabkaNotification/_item.html.twig') }}
+                                {% endif %}
                             </td>
-                            <td class="text-right" style="vertical-align: middle;">
+                            <td class="text-right" style="vertical-align: middle; white-space: nowrap;">
                                 {% if notification.resolvedAt %}
                                     <span class="label label-success">{{ 'hg_notification.resolved'|trans }}</span>
                                 {% else %}
-                                    <form method="post" action="{{ path('hgabka_notification_resolve', {id: notification.id}) }}">
+                                    {% if not notification.route and not notification.read %}
+                                        <form method="post" action="{{ path('hgabka_notification_read', {id: notification.id}) }}" style="display: inline-block;">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('hg_notification') }}">
+                                            <button class="btn btn-default btn-sm" type="submit">{{ 'hg_notification.read'|trans }}</button>
+                                        </form>
+                                    {% endif %}
+                                    <form method="post" action="{{ path('hgabka_notification_resolve', {id: notification.id}) }}" style="display: inline-block;">
                                         <input type="hidden" name="_token" value="{{ csrf_token('hg_notification') }}">
                                         <button class="btn btn-default btn-sm" type="submit" title="{{ 'hg_notification.resolve_help'|trans }}">{{ 'hg_notification.resolve'|trans }}</button>
                                     </form>

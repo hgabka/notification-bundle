@@ -82,6 +82,21 @@ final readonly class NotificationController
         return new RedirectResponse($this->urls->generate('hgabka_notification_list'));
     }
 
+    /**
+     * For what has nowhere to go to.
+     */
+    public function read(Request $request, int $id): Response
+    {
+        [$user, $roles] = $this->user();
+        $this->checkToken($request);
+        if ([] === $this->store->find($user, $roles, false, 1, $id)) {
+            throw new NotFoundHttpException();
+        }
+        $this->store->markRead($id, $user);
+
+        return new RedirectResponse($this->urls->generate('hgabka_notification_list'));
+    }
+
     public function readAll(Request $request): Response
     {
         [$user, $roles] = $this->user();

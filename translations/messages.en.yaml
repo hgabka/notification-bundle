@@ -4,6 +4,7 @@ hg_notification:
     empty: There is no notification.
     open: Open
     with_resolved: With the closed ones
+    read: Mark read
     read_all: Mark all read
     resolve: Close
     resolve_help: Dealt with; it leaves the bell of everyone

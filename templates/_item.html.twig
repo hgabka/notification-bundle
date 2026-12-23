@@ -5,4 +5,4 @@
 {% if not notification.read %}</strong>{% endif %}
 {% if notification.count > 1 %}<span class="badge">{{ notification.count }}</span>{% endif %}
 <br>
-<small class="text-muted">{{ notification.updatedAt|date('Y-m-d H:i') }}{% if notification.detail %} · {{ notification.detail }}{% endif %}</small>
+<small class="text-muted">{{ notification.updatedAt|hg_notification_date(app.locale) }}{% if notification.detail %} · {{ notification.detail }}{% endif %}</small>
