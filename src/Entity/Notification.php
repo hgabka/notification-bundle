@@ -52,6 +52,10 @@ class Notification
     #[ORM\Column]
     private int $occurrences = 1;
 
+    /** the occurrence that made it unread last: whoever read an earlier one has not seen this */
+    #[ORM\Column(name: 'renewed_occurrence')]
+    private int $renewedOccurrence = 1;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private ?DateTimeImmutable $createdAt = null;
 

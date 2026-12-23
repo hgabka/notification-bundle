@@ -116,7 +116,7 @@ Az azonos `key`-ű, még nyitott értesítések **egy sorba** kerülnek. Más cs
 | Helyzet | Mi történik |
 |---|---|
 | nincs nyitott értesítés ezzel a kulccsal | új sor |
-| van nyitott | ugyanaz a sor frissül, a számláló nő, és a lista elejére kerül |
+| van nyitott | ugyanaz a sor frissül, a számláló nő (lásd lent), és a lista elejére kerül |
 | lezárt (`resolve` vagy „Lezárás” gomb) után jön újabb | új sor, a számláló 1-ről indul |
 
 Frissítéskor a cím, a paraméterek, a cél, a súlyosság, a részlet és a címzettek **az utolsó hívás értékei** lesznek.
@@ -127,7 +127,7 @@ A már elolvasott sor akkor lesz újra olvasatlan (mindenkinél), ha:
 - a súlyosság nagyobb lett,
 - vagy az előző hívás óta eltelt egy nap (tartós hiba).
 
-**A számláló a megnyitás óta érkezett összes hívást számolja, nem az olvasás óta érkezetteket.** Ha valaki elolvassa a „3 új jelentkezés” értesítést, és jön még egy, „4 új jelentkezés” lesz. Nulláról a `resolve` indítja, ezért esemény jellegű ügyet érdemes lezárni, amikor elintézték (például a jelentkezések megnyitásakor). A lezárás mindenkinek szól.
+**A számláló felhasználónként azt mutatja, ami az ő utolsó olvasása óta érkezett.** Aki elolvasta a „3 új jelentkezés” értesítést, annak a következő jelentkezés után „1 új jelentkezés” lesz, aki még nem látta, annak „4”. Az elolvasott sor megtartja a számát, amíg újra olvasatlanná nem válik. A `resolve` mindenkinek lezárja az ügyet.
 
 ### A kulcs megválasztása
 

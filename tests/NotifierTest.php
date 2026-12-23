@@ -75,7 +75,33 @@ class NotifierTest extends DatabaseTestCase
         $this->store->markRead($id, 'a');
         $this->notifier->notify(new Notice('cron', 'Cron', severity: Severity::Error, renew: true));
         self::assertFalse($this->view('a')->read);
-        self::assertSame(5, $this->view('a')->count);
+        // only what came since the reading; b has read nothing
+        self::assertSame(1, $this->view('a')->count);
+        self::assertSame(5, $this->view('b')->count);
+    }
+
+    public function testTheCountIsWhatCameSinceTheReading(): void
+    {
+        $event = new Notice('p', 'New: %count%', renew: true);
+        for ($i = 0; $i < 3; ++$i) {
+            $this->notifier->notify($event);
+        }
+        $id = $this->view('a')->id;
+        $this->store->markRead($id, 'a');
+        // a read one keeps its number, reading again does not change it
+        $this->store->markRead($id, 'a');
+        self::assertSame(3, $this->view('a')->count);
+
+        $this->notifier->notify($event);
+        self::assertSame(1, $this->view('a')->count);
+        self::assertFalse($this->view('a')->read);
+        $this->notifier->notify($event);
+        self::assertSame(2, $this->view('a')->count);
+        self::assertSame(5, $this->view('b')->count);
+
+        $this->store->markRead($id, 'a');
+        self::assertSame(2, $this->view('a')->count);
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM hg_notification_read'));
     }
 
     public function testAResolvedMatterLeavesTheBellAndTheNextOneIsNew(): void

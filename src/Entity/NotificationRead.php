@@ -23,6 +23,14 @@ class NotificationRead
     #[ORM\Column(name: 'user_identifier', length: 180)]
     private string $userIdentifier = '';
 
+    /** how many occurrences there were at the reading */
+    #[ORM\Column(name: 'seen_occurrences')]
+    private int $seenOccurrences = 0;
+
+    /** the count that was shown then */
+    #[ORM\Column(name: 'shown_count')]
+    private int $shownCount = 0;
+
     #[ORM\Column(name: 'read_at', type: Types::DATETIME_IMMUTABLE)]
     private ?DateTimeImmutable $readAt = null;
 }

@@ -44,7 +44,7 @@ class NotificationStore
         $this->connection->transactional(function () use ($notice, $role, $users): void {
             $now = $this->clock->now();
             $open = $this->connection->fetchAssociative(
-                'SELECT id, severity, occurrences, updated_at FROM ' . self::TABLE . ' WHERE notice_key = ? AND resolved_at IS NULL ORDER BY id DESC',
+                'SELECT id, severity, occurrences, renewed_occurrence, updated_at FROM ' . self::TABLE . ' WHERE notice_key = ? AND resolved_at IS NULL ORDER BY id DESC',
                 [$notice->key]
             );
             $data = [
@@ -62,16 +62,18 @@ class NotificationStore
             ];
             $types = ['params' => Types::JSON, 'route_params' => Types::JSON, 'updated_at' => Types::DATETIME_IMMUTABLE, 'created_at' => Types::DATETIME_IMMUTABLE];
 
+            if (false !== $open) {
+                $last = $this->date((string) $open['updated_at']);
+                $renew = $notice->renew || $notice->severity->value > (int) $open['severity'] || $last <= $now->modify(self::REMIND_AFTER);
+                $data['renewed_occurrence'] = $renew ? $data['occurrences'] : (int) $open['renewed_occurrence'];
+            }
+
             if (false === $open) {
-                $this->connection->insert(self::TABLE, $data + ['created_at' => $now], $types);
+                $this->connection->insert(self::TABLE, $data + ['renewed_occurrence' => 1, 'created_at' => $now], $types);
                 $id = (int) $this->connection->lastInsertId();
             } else {
                 $id = (int) $open['id'];
                 $this->connection->update(self::TABLE, $data, ['id' => $id], $types);
-                $last = $this->date((string) $open['updated_at']);
-                if ($notice->renew || $notice->severity->value > (int) $open['severity'] || $last <= $now->modify(self::REMIND_AFTER)) {
-                    $this->connection->delete(self::READ, ['notification_id' => $id]);
-                }
             }
 
             $this->writeRecipients($id, $users);
@@ -117,7 +119,7 @@ class NotificationStore
     public function find(string $user, array $roles, bool $openOnly = true, int $limit = 100, ?int $id = null): array
     {
         $query = $this->visible($user, $roles)
-            ->select('n.*', 'r.user_identifier AS read_by')
+            ->select('n.*', 'r.seen_occurrences', 'r.shown_count')
             ->leftJoin('n', self::READ, 'r', 'r.notification_id = n.id AND r.user_identifier = :user')
             ->orderBy('n.updated_at', 'DESC')
             ->addOrderBy('n.id', 'DESC')
@@ -143,7 +145,7 @@ class NotificationStore
         return (int) $this->visible($user, $roles)
             ->select('COUNT(n.id)')
             ->andWhere('n.resolved_at IS NULL')
-            ->andWhere('NOT EXISTS (SELECT 1 FROM ' . self::READ . ' r WHERE r.notification_id = n.id AND r.user_identifier = :user)')
+            ->andWhere('NOT EXISTS (SELECT 1 FROM ' . self::READ . ' r WHERE r.notification_id = n.id AND r.user_identifier = :user AND r.seen_occurrences >= n.renewed_occurrence)')
             ->executeQuery()
             ->fetchOne()
         ;
@@ -156,8 +158,24 @@ class NotificationStore
      */
     public function markRead(int $id, string $user): void
     {
-        if (false === $this->connection->fetchOne('SELECT 1 FROM ' . self::READ . ' WHERE notification_id = ? AND user_identifier = ?', [$id, $user])) {
-            $this->connection->insert(self::READ, ['notification_id' => $id, 'user_identifier' => $user, 'read_at' => $this->clock->now()], ['read_at' => Types::DATETIME_IMMUTABLE]);
+        $row = $this->connection->fetchAssociative(
+            'SELECT n.occurrences, n.renewed_occurrence, r.seen_occurrences, r.shown_count FROM ' . self::TABLE . ' n LEFT JOIN ' . self::READ . ' r ON r.notification_id = n.id AND r.user_identifier = ? WHERE n.id = ?',
+            [$user, $id]
+        );
+        if (false === $row) {
+            return;
+        }
+
+        $data = [
+            'seen_occurrences' => (int) $row['occurrences'],
+            'shown_count' => $this->count($row),
+            'read_at' => $this->clock->now(),
+        ];
+        $types = ['read_at' => Types::DATETIME_IMMUTABLE];
+        if (null === $row['seen_occurrences']) {
+            $this->connection->insert(self::READ, $data + ['notification_id' => $id, 'user_identifier' => $user], $types);
+        } else {
+            $this->connection->update(self::READ, $data, ['notification_id' => $id, 'user_identifier' => $user], $types);
         }
     }
 
@@ -255,11 +273,36 @@ class NotificationStore
             null === $row['detail'] ? null : (string) $row['detail'],
             null === $row['route'] ? null : (string) $row['route'],
             (array) json_decode((string) $row['route_params'], true),
-            (int) $row['occurrences'],
+            $this->count($row),
             $this->date((string) $row['updated_at']),
             null === $row['resolved_at'] ? null : $this->date((string) $row['resolved_at']),
-            null !== $row['read_by'],
+            $this->isRead($row),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $row of a notification with the reading of the user
+     */
+    private function isRead(array $row): bool
+    {
+        return null !== $row['seen_occurrences'] && (int) $row['seen_occurrences'] >= (int) $row['renewed_occurrence'];
+    }
+
+    /**
+     * What the user has to be told: the occurrences since their last reading; a read one keeps the number it was read
+     * with (and grows by what came silently since).
+     *
+     * @param array<string, mixed> $row
+     */
+    private function count(array $row): int
+    {
+        $count = (int) $row['occurrences'];
+        if (null === $row['seen_occurrences']) {
+            return $count;
+        }
+        $since = $count - (int) $row['seen_occurrences'];
+
+        return $this->isRead($row) ? (int) $row['shown_count'] + $since : $since;
     }
 
     /**
