@@ -35,6 +35,14 @@ class ExceptionListenerTest extends DatabaseTestCase
         self::assertSame('ExceptionListenerTest.php:' . $error->getLine(), $view->detail);
     }
 
+    public function testNamedUsersOnly(): void
+    {
+        $this->fire(new ExceptionListener($this->notifier, 'ROLE_DEV', ['anna']), new RuntimeException());
+
+        self::assertCount(1, $this->store->find('anna', []));
+        self::assertSame([], $this->store->find('bela', ['ROLE_DEV']));
+    }
+
     private function fire(ExceptionListener $listener, Throwable $error): void
     {
         $listener(new ExceptionEvent($this->createStub(HttpKernelInterface::class), new Request(), HttpKernelInterface::MAIN_REQUEST, $error));

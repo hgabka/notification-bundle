@@ -20,10 +20,15 @@ use Symfony\Component\Security\Core\Exception\AuthenticationException;
  */
 final readonly class ExceptionListener
 {
+    /**
+     * @param list<string> $users
+     */
     public function __construct(
         private NotifierInterface $notifier,
         #[Autowire('%hgabka_notification.exceptions.role%')]
         private ?string $role = null,
+        #[Autowire('%hgabka_notification.exceptions.users%')]
+        private array $users = [],
     ) {
     }
 
@@ -47,6 +52,7 @@ final readonly class ExceptionListener
             params: ['%exception%' => false === $position ? $class : substr($class, $position + 1)],
             severity: Severity::Error,
             role: $this->role,
+            recipients: $this->users,
             detail: basename($error->getFile()) . ':' . $error->getLine(),
         ));
     }

@@ -40,6 +40,11 @@ class HgabkaNotificationBundle extends AbstractBundle
                             ->canBeEnabled()
                             ->children()
                                 ->scalarNode('role')->info('Who sees them; empty: the default_role')->defaultNull()->end()
+                                ->arrayNode('users')
+                                    ->info('User identifiers: only they see them, the role does not count')
+                                    ->scalarPrototype()->end()
+                                    ->defaultValue([])
+                                ->end()
                             ->end()
                         ->end()
                         ->arrayNode('messenger')
@@ -47,6 +52,11 @@ class HgabkaNotificationBundle extends AbstractBundle
                             ->canBeDisabled()
                             ->children()
                                 ->scalarNode('role')->info('Who sees them; empty: the default_role')->defaultNull()->end()
+                                ->arrayNode('users')
+                                    ->info('User identifiers: only they see them, the role does not count')
+                                    ->scalarPrototype()->end()
+                                    ->defaultValue([])
+                                ->end()
                             ->end()
                         ->end()
                     ->end()
@@ -64,7 +74,9 @@ class HgabkaNotificationBundle extends AbstractBundle
             ->set('hgabka_notification.default_role', $config['default_role'])
             ->set('hgabka_notification.retention_days', $config['retention_days'])
             ->set('hgabka_notification.exceptions.role', $config['sources']['exceptions']['role'])
+            ->set('hgabka_notification.exceptions.users', $config['sources']['exceptions']['users'])
             ->set('hgabka_notification.messenger.role', $config['sources']['messenger']['role'])
+            ->set('hgabka_notification.messenger.users', $config['sources']['messenger']['users'])
         ;
 
         $container->import('../config/services.php');

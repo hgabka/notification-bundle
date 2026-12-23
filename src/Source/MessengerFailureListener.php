@@ -16,10 +16,15 @@ use Symfony\Component\Messenger\Exception\HandlerFailedException;
  */
 final readonly class MessengerFailureListener
 {
+    /**
+     * @param list<string> $users
+     */
     public function __construct(
         private NotifierInterface $notifier,
         #[Autowire('%hgabka_notification.messenger.role%')]
         private ?string $role = null,
+        #[Autowire('%hgabka_notification.messenger.users%')]
+        private array $users = [],
     ) {
     }
 
@@ -43,6 +48,7 @@ final readonly class MessengerFailureListener
             params: ['%message%' => $this->shortName($class)],
             severity: Severity::Error,
             role: $this->role,
+            recipients: $this->users,
             detail: $this->shortName($error::class),
             renew: true,
         ));

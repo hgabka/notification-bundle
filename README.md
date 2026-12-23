@@ -155,7 +155,10 @@ hgabka_notification:
         exceptions:
             enabled: true
             role: ROLE_SUPER_ADMIN   # üresen a default_role
+            users: []                # felhasználónevek; ha nem üres, csak ők látják, a role nem számít
 ```
+
+A `users` a bejelentkezési azonosítókat várja (`getUserIdentifier()`), pl. `users: ['admin']`. A `messenger` forrásnál ugyanígy működik.
 
 **Messenger:** ha egy üzenet véglegesen elbukik (nincs több próbálkozás), üzenettípusonként egy értesítés készül. A kivétel szövege nem kerül bele, csak az osztálya. Magától nem záródik le, a listában lehet lezárni.
 
@@ -170,9 +173,11 @@ hgabka_notification:
         exceptions:
             enabled: false
             role: ~
+            users: []
         messenger:
             enabled: true
             role: ~                  # üresen a default_role
+            users: []
 ```
 
 A csengő a Sonata alap elrendezésének fejlécébe kerül, így az abból öröklő saját elrendezés is megkapja. Ha a projekt a `templates/bundles/SonataAdminBundle/standard_layout.html.twig` fájlt írja felül, azt a bundle sablonja eltakarja: ilyenkor `header: false`, és a csengő kézzel tehető be egy `<ul class="nav navbar-nav">` elemeként: `{{ hgabka_notification_bell() }}`.
