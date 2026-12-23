@@ -145,7 +145,17 @@ Akiknek más a címzettjük, azoknak más kulcs kell: azonos kulcsnál a későb
 
 A csengő a 10 legfrissebb nyitott ügyet mutatja, és percenként frissül. A listában csak az az értesítés link, amelyiknek van `route`-ja; a többit az „Olvasott” gomb veszi ki az olvasatlanok közül.
 
-## Beépített forrás
+## Beépített források
+
+**Kivételek** (alapból kikapcsolva): a kérések hibái, ugyanarról a `kernel.exception` eseményről, amelyet a `hgabka/logger-bundle` kivétel-értesítője is figyel (a logger bundle nem kell hozzá, és a beállításai erre nem hatnak). A kód egy helyén dobott, azonos osztályú kivétel egy sor, számlálóval. A 4xx hibák (nem található, tiltott, hibás kérés) nem kerülnek be. A kivétel szövege sem, csak az osztálya, a fájl és a sor. A logger `trigger()` metódusának kézi hívásai nem jelennek meg.
+
+```yaml
+hgabka_notification:
+    sources:
+        exceptions:
+            enabled: true
+            role: ROLE_SUPER_ADMIN   # üresen a default_role
+```
 
 **Messenger:** ha egy üzenet véglegesen elbukik (nincs több próbálkozás), üzenettípusonként egy értesítés készül. A kivétel szövege nem kerül bele, csak az osztálya. Magától nem záródik le, a listában lehet lezárni.
 
@@ -157,6 +167,9 @@ hgabka_notification:
     retention_days: 90               # az ennyi ideje nem frissült értesítések törlődnek
     header: true                     # false: a csengő nem kerül be magától
     sources:
+        exceptions:
+            enabled: false
+            role: ~
         messenger:
             enabled: true
             role: ~                  # üresen a default_role

@@ -10,6 +10,7 @@ hg_notification:
     resolve_help: Dealt with; it leaves the bell of everyone
     resolved: Closed
     source:
+        exception: 'Error of a page: %exception%'
         messenger: 'A background task failed: %message%'
     cron:
         prune: Deletes the old notifications

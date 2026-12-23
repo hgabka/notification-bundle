@@ -2,6 +2,7 @@
 
 namespace Hgabka\NotificationBundle;
 
+use Hgabka\NotificationBundle\Source\ExceptionListener;
 use Hgabka\NotificationBundle\Source\MessengerFailureListener;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -34,6 +35,13 @@ class HgabkaNotificationBundle extends AbstractBundle
                 ->arrayNode('sources')
                     ->addDefaultsIfNotSet()
                     ->children()
+                        ->arrayNode('exceptions')
+                            ->info('Errors of the requests (not found, denied and bad request are not errors)')
+                            ->canBeEnabled()
+                            ->children()
+                                ->scalarNode('role')->info('Who sees them; empty: the default_role')->defaultNull()->end()
+                            ->end()
+                        ->end()
                         ->arrayNode('messenger')
                             ->info('Messages that failed for good (no more retries)')
                             ->canBeDisabled()
@@ -55,10 +63,15 @@ class HgabkaNotificationBundle extends AbstractBundle
         $container->parameters()
             ->set('hgabka_notification.default_role', $config['default_role'])
             ->set('hgabka_notification.retention_days', $config['retention_days'])
+            ->set('hgabka_notification.exceptions.role', $config['sources']['exceptions']['role'])
             ->set('hgabka_notification.messenger.role', $config['sources']['messenger']['role'])
         ;
 
         $container->import('../config/services.php');
+
+        if ($config['sources']['exceptions']['enabled']) {
+            $container->services()->set(ExceptionListener::class)->autowire()->autoconfigure();
+        }
 
         if ($config['sources']['messenger']['enabled'] && class_exists(WorkerMessageFailedEvent::class)) {
             $container->services()->set(MessengerFailureListener::class)->autowire()->autoconfigure();

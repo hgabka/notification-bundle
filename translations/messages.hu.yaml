@@ -10,6 +10,7 @@ hg_notification:
     resolve_help: Elintézve; mindenkinek eltűnik a csengőből
     resolved: Lezárva
     source:
+        exception: 'Hiba az oldalon: %exception%'
         messenger: 'Háttérfeladat hibázott: %message%'
     cron:
         prune: A régi értesítések törlése
