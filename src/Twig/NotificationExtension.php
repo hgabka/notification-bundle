@@ -1,0 +1,46 @@
+<?php
+
+namespace Hgabka\NotificationBundle\Twig;
+
+use Hgabka\NotificationBundle\Store\NotificationStore;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Throwable;
+use Twig\Attribute\AsTwigFunction;
+use Twig\Environment;
+
+final readonly class NotificationExtension
+{
+    public function __construct(
+        private NotificationStore $store,
+        private CurrentUser $currentUser,
+        private UrlGeneratorInterface $urls,
+        private ?LoggerInterface $logger = null,
+    ) {
+    }
+
+    /**
+     * The bell as an item of a navigation list. It is on every admin page, so it never breaks one: without the routes
+     * or the tables it is simply not there.
+     */
+    #[AsTwigFunction('hgabka_notification_bell', needsEnvironment: true, isSafe: ['html'])]
+    public function bell(Environment $twig): string
+    {
+        $user = $this->currentUser->get();
+        if (null === $user) {
+            return '';
+        }
+
+        try {
+            return $twig->render('@HgabkaNotification/_bell.html.twig', [
+                'url' => $this->urls->generate('hgabka_notification_menu'),
+                'notifications' => $this->store->find($user[0], $user[1], true, 10),
+                'unread' => $this->store->countUnread($user[0], $user[1]),
+            ]);
+        } catch (Throwable $e) {
+            $this->logger?->warning('The bell of the notifications cannot be shown: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
+
+            return '';
+        }
+    }
+}

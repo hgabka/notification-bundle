@@ -1,0 +1,18 @@
+<a class="dropdown-toggle" data-toggle="dropdown" href="#" title="{{ 'hg_notification.title'|trans }}">
+    <i class="fas fa-bell fa-fw" aria-hidden="true"></i>
+    <span class="sr-only">{{ 'hg_notification.title'|trans }}</span>
+    {% if unread > 0 %}<span class="label label-danger">{{ unread > 99 ? '99+' : unread }}</span>{% endif %}
+</a>
+<ul class="dropdown-menu" style="width: 340px; max-height: 70vh; overflow-y: auto;">
+    {% for notification in notifications %}
+        <li{% if not notification.read %} style="background: #f4f8fb;"{% endif %}>
+            <a href="{{ path('hgabka_notification_open', {id: notification.id}) }}" style="white-space: normal;">
+                {{ include('@HgabkaNotification/_item.html.twig') }}
+            </a>
+        </li>
+    {% else %}
+        <li><p class="text-muted text-center" style="margin: 10px;">{{ 'hg_notification.empty'|trans }}</p></li>
+    {% endfor %}
+    <li role="presentation" class="divider"></li>
+    <li><a class="text-center" href="{{ path('hgabka_notification_list') }}">{{ 'hg_notification.all'|trans }}</a></li>
+</ul>

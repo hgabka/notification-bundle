@@ -1,0 +1,8 @@
+{% set icon = {1: 'fa-info-circle text-aqua', 2: 'fa-exclamation-triangle text-yellow', 3: 'fa-times-circle text-red'}[notification.severity.value] %}
+<i class="fas {{ icon }} fa-fw" aria-hidden="true"></i>
+{% if not notification.read %}<strong>{% endif %}
+{{ notification.title|trans(notification.params|merge({'%count%': notification.count}), notification.domain) }}
+{% if not notification.read %}</strong>{% endif %}
+{% if notification.count > 1 %}<span class="badge">{{ notification.count }}</span>{% endif %}
+<br>
+<small class="text-muted">{{ notification.updatedAt|date('Y-m-d H:i') }}{% if notification.detail %} · {{ notification.detail }}{% endif %}</small>

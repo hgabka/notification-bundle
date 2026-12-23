@@ -1,0 +1,14 @@
+hg_notification:
+    title: Értesítések
+    all: Összes értesítés
+    empty: Nincs értesítés.
+    open: Nyitott
+    with_resolved: Lezártakkal együtt
+    read_all: Mind olvasott
+    resolve: Lezárás
+    resolve_help: Elintézve; mindenkinek eltűnik a csengőből
+    resolved: Lezárva
+    source:
+        messenger: 'Háttérfeladat hibázott: %message%'
+    cron:
+        prune: A régi értesítések törlése

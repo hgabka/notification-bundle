@@ -1,0 +1,7 @@
+{% extends '@!SonataAdmin/standard_layout.html.twig' %}
+
+{# The first item of the right side of the header. Not in a smaller block of it: projects empty or replace those. #}
+{% block sonata_top_nav_menu %}
+    {% set menu %}{{ parent() }}{% endset %}
+    {{ menu|replace({'<ul class="nav navbar-nav">': '<ul class="nav navbar-nav">' ~ hgabka_notification_bell()})|raw }}
+{% endblock %}

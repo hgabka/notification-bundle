@@ -1,0 +1,133 @@
+{
+    "name": "hgabka/notification-bundle",
+    "type": "symfony-bundle",
+    "description": "Notifications of the admin: a bell in the header with what needs attention, for roles or named users",
+    "keywords": [
+        "notification",
+        "admin",
+        "sonata",
+        "symfony"
+    ],
+    "homepage": "https://github.com/hgabka/notification-bundle",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Gabe",
+            "email": "hgabka@gmail.com",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "doctrine/dbal": "^4.0",
+        "doctrine/doctrine-bundle": "^2.11|^3.0",
+        "doctrine/orm": "^3.0",
+        "sonata-project/admin-bundle": "^4.0",
+        "symfony/clock": "^7.3|^8.0",
+        "symfony/console": "^7.3|^8.0",
+        "symfony/framework-bundle": "^7.3|^8.0",
+        "symfony/security-core": "^7.3|^8.0",
+        "symfony/security-csrf": "^7.3|^8.0",
+        "symfony/twig-bundle": "^7.3|^8.0"
+    },
+    "require-dev": {
+        "hgabka/utils-bundle": "^8.16.0",
+        "phpstan/phpstan": "^2.4",
+        "phpstan/phpstan-doctrine": "^2.1",
+        "phpunit/phpunit": "^11.0|^12.0|^13.0",
+        "symfony/messenger": "^7.3|^8.0",
+        "symfony/translation": "^7.3|^8.0",
+        "symfony/yaml": "^7.3|^8.0"
+    },
+    "suggest": {
+        "hgabka/cron-bundle": "Runs the pruning of old notifications",
+        "symfony/messenger": "Tells about the messages that failed for good"
+    },
+    "autoload": {
+        "psr-4": {
+            "Hgabka\\NotificationBundle\\": "src"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Hgabka\\NotificationBundle\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-master": "8.x-dev",
+            "dev-v8": "8.x-dev"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": false,
+            "symfony/runtime": false
+        }
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/acl-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/doctrine-translatable.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/doctrine-translatable-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/media-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/node-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/pagepart-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/seo-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/utils-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/settings-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/menu-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/i18n-routing-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/logger-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/translator-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/email-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/simple-content-bundle.git"
+        }
+    ]
+}

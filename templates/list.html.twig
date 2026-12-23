@@ -1,0 +1,56 @@
+{% extends base_template %}
+
+{% block title %}{{ 'hg_notification.title'|trans }}{% endblock %}
+
+{% block navbar_title %}
+    <div class="navbar-brand">{{ 'hg_notification.title'|trans }}</div>
+{% endblock %}
+
+{% block sonata_breadcrumb %}
+    <div class="hidden-xs">
+        <ol class="nav navbar-top-links breadcrumb">
+            <li><a href="{{ path('sonata_admin_dashboard') }}"><i class="fas fa-home" aria-hidden="true"></i></a></li>
+            <li class="active"><span>{{ 'hg_notification.title'|trans }}</span></li>
+        </ol>
+    </div>
+{% endblock %}
+
+{% block sonata_admin_content %}
+    <div class="box box-primary">
+        <div class="box-header with-border">
+            <div class="btn-group">
+                <a class="btn btn-default{{ all ? '' : ' active' }}" href="{{ path('hgabka_notification_list') }}">{{ 'hg_notification.open'|trans }}</a>
+                <a class="btn btn-default{{ all ? ' active' : '' }}" href="{{ path('hgabka_notification_list', {all: 1}) }}">{{ 'hg_notification.with_resolved'|trans }}</a>
+            </div>
+            <form class="pull-right" method="post" action="{{ path('hgabka_notification_read_all') }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('hg_notification') }}">
+                <button class="btn btn-default" type="submit"><i class="fas fa-check" aria-hidden="true"></i> {{ 'hg_notification.read_all'|trans }}</button>
+            </form>
+        </div>
+        <div class="box-body no-padding">
+            <table class="table table-hover">
+                <tbody>
+                    {% for notification in notifications %}
+                        <tr>
+                            <td>
+                                <a href="{{ path('hgabka_notification_open', {id: notification.id}) }}">{{ include('@HgabkaNotification/_item.html.twig') }}</a>
+                            </td>
+                            <td class="text-right" style="vertical-align: middle;">
+                                {% if notification.resolvedAt %}
+                                    <span class="label label-success">{{ 'hg_notification.resolved'|trans }}</span>
+                                {% else %}
+                                    <form method="post" action="{{ path('hgabka_notification_resolve', {id: notification.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('hg_notification') }}">
+                                        <button class="btn btn-default btn-sm" type="submit" title="{{ 'hg_notification.resolve_help'|trans }}">{{ 'hg_notification.resolve'|trans }}</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td class="text-center text-muted">{{ 'hg_notification.empty'|trans }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

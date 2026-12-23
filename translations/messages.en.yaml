@@ -1,0 +1,14 @@
+hg_notification:
+    title: Notifications
+    all: All notifications
+    empty: There is no notification.
+    open: Open
+    with_resolved: With the closed ones
+    read_all: Mark all read
+    resolve: Close
+    resolve_help: Dealt with; it leaves the bell of everyone
+    resolved: Closed
+    source:
+        messenger: 'A background task failed: %message%'
+    cron:
+        prune: Deletes the old notifications
