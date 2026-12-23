@@ -36,36 +36,114 @@ Egy értesítés **vagy** egy szerepkörnek szól, **vagy** megnevezett felhaszn
 
 Az olvasottság felhasználónként külön van. A lezárt ügy mindenkinél eltűnik a csengőből.
 
-## Értesítés küldése
+## Értesítés küldése kódból
+
+A `NotifierInterface`-t bármelyik szolgáltatás megkaphatja (autowiring). Az értesítés egy `Notice` objektum:
 
 ```php
 use Hgabka\NotificationBundle\Notify\Notice;
 use Hgabka\NotificationBundle\Notify\NotifierInterface;
 use Hgabka\NotificationBundle\Notify\Severity;
 
-$notifier->notify(new Notice(
-    key: 'project.42.applications',          // az ügy azonosítója
-    title: 'notification.new_application',   // fordítási kulcs; a %count% kitöltődik
-    params: ['%project%' => $project->getName()],
-    severity: Severity::Info,
-    route: 'admin_app_application_list',     // ide visz a kattintás
-    recipients: $project->getAssignedAdmins(),   // UserInterface vagy azonosító
-    role: 'ROLE_APPLICATION_ADMIN',          // ha nincs címzett, ez a szerepkör kapja
-    renew: true,                             // esemény: minden alkalommal újra olvasatlan
-));
+final readonly class ApplicationNotifications
+{
+    public function __construct(private NotifierInterface $notifier)
+    {
+    }
+
+    public function newApplication(Project $project): void
+    {
+        $this->notifier->notify(new Notice(
+            key: 'project.' . $project->getId() . '.applications',
+            title: 'notification.new_application',
+            params: ['%project%' => $project->getName()],
+            severity: Severity::Info,
+            route: 'admin_app_application_list',
+            routeParameters: ['filter' => ['project' => ['value' => $project->getId()]]],
+            role: 'ROLE_APPLICATION_ADMIN',
+            recipients: $project->getAssignedAdmins(),
+            renew: true,
+        ));
+    }
+
+    public function applicationsHandled(Project $project): void
+    {
+        $this->notifier->resolve('project.' . $project->getId() . '.applications');
+    }
+}
 ```
 
-| Metódus | Mit csinál |
+```yaml
+# translations/messages.hu.yaml
+notification:
+    new_application: '%count% új jelentkezés: %project%'
+```
+
+### A `Notice` mezői
+
+| Mező | Kötelező | Mire való |
+|---|---|---|
+| `key` | igen | az ügy azonosítója, legfeljebb 190 karakter; ez dönti el a csoportosítást |
+| `title` | igen | fordítási kulcs vagy kész szöveg |
+| `params` | | a fordítás paraméterei; a `%count%`-ot a bundle tölti ki |
+| `domain` | | fordítási tartomány, alapból `messages` |
+| `severity` | | `Info` (alap), `Warning`, `Error`: az ikon és a szín |
+| `route`, `routeParameters` | | ide visz a kattintás; nélküle az értesítés nem link |
+| `role` | | ezt a szerepkört megkapók látják, ha nincs `recipients`; üresen a `default_role` |
+| `recipients` | | `UserInterface` objektumok vagy azonosítók; ha van, **csak ők** látják |
+| `detail` | | rövid kiegészítő sor (legfeljebb 500 karakter), személyes adat nélkül |
+| `renew` | | `true`: minden hívásra újra olvasatlan |
+
+A cím az olvasó nyelvén jelenik meg, mert a kulcs és a paraméterek tárolódnak, nem a kész szöveg.
+
+### Címzettek változása
+
+```php
+// átkerült a projekt máshoz; ha senkié, a megadott szerepkör kapja
+$this->notifier->setRecipients('project.42.applications', $project->getAssignedAdmins(), 'ROLE_APPLICATION_ADMIN');
+```
+
+### Honnan érdemes hívni
+
+Bárhonnan: eseményfigyelőből, Messenger kezelőből, parancsból, controllerből. A metódusok nem dobnak kivételt (a hiba a naplóba kerül), és nem hívnak `flush()`-t, így a küldő módosításait nem érintik. Ha a hívás tranzakcióban történik és az visszagördül, az értesítés is visszagördül.
+
+Ha a bundle nem minden projektben van meg, a függőség legyen elhagyható: `private ?NotifierInterface $notifier = null`, majd `$this->notifier?->notify(...)`.
+
+## Csoportosítás
+
+Az azonos `key`-ű, még nyitott értesítések **egy sorba** kerülnek. Más csoportosítás (például típus vagy dátum szerint) nincs; a lista az utolsó hívás ideje szerint rendezett, a legfrissebb elöl.
+
+| Helyzet | Mi történik |
 |---|---|
-| `notify($notice)` | új értesítés, vagy azonos nyitott `key` esetén frissítés és számláló növelés |
-| `resolve($key)` | az ügy elintéződött |
-| `setRecipients($key, $users, $role)` | a nyitott értesítés címzettjeinek cseréje (pl. megváltozott a hozzárendelés) |
+| nincs nyitott értesítés ezzel a kulccsal | új sor |
+| van nyitott | ugyanaz a sor frissül, a számláló nő, és a lista elejére kerül |
+| lezárt (`resolve` vagy „Lezárás” gomb) után jön újabb | új sor, a számláló 1-ről indul |
 
-- `renew` nélkül egy tartós hiba csak akkor lesz újra olvasatlan, ha súlyosabb lett, vagy egy napnál régebben szólt.
-- A metódusok nem dobnak kivételt (a hiba a naplóba kerül), és nem hívnak `flush()`-t: a küldő módosításait nem érintik.
-- A `detail` rövid összefoglaló, személyes adat ne kerüljön bele.
+Frissítéskor a cím, a paraméterek, a cél, a súlyosság, a részlet és a címzettek **az utolsó hívás értékei** lesznek.
 
-A listában csak az az értesítés link, amelyiknek van `route`-ja; a többit az „Olvasott” gomb veszi ki az olvasatlanok közül.
+A már elolvasott sor akkor lesz újra olvasatlan (mindenkinél), ha:
+
+- a hívás `renew: true` (esemény: új jelentkezés, új üzenet),
+- a súlyosság nagyobb lett,
+- vagy az előző hívás óta eltelt egy nap (tartós hiba).
+
+**A számláló a megnyitás óta érkezett összes hívást számolja, nem az olvasás óta érkezetteket.** Ha valaki elolvassa a „3 új jelentkezés” értesítést, és jön még egy, „4 új jelentkezés” lesz. Nulláról a `resolve` indítja, ezért esemény jellegű ügyet érdemes lezárni, amikor elintézték (például a jelentkezések megnyitásakor). A lezárás mindenkinek szól.
+
+### A kulcs megválasztása
+
+A kulcs mondja meg, mi tartozik össze:
+
+| Kulcs | Eredmény |
+|---|---|
+| `application.817` | minden jelentkezés külön sor |
+| `project.42.applications` | projektenként egy sor, számlálóval |
+| `applications` | az egész rendszerre egy sor |
+
+Akiknek más a címzettjük, azoknak más kulcs kell: azonos kulcsnál a későbbi hívás lecseréli a címzetteket.
+
+## A felület
+
+A csengő a 10 legfrissebb nyitott ügyet mutatja, és percenként frissül. A listában csak az az értesítés link, amelyiknek van `route`-ja; a többit az „Olvasott” gomb veszi ki az olvasatlanok közül.
 
 ## Beépített forrás
 
