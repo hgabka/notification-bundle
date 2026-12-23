@@ -9,27 +9,32 @@ use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
+use Hgabka\NotificationBundle\Entity\Notification;
+use Hgabka\NotificationBundle\Entity\NotificationRead;
+use Hgabka\NotificationBundle\Entity\NotificationRecipient;
 use Hgabka\NotificationBundle\Notify\Notice;
 use Hgabka\NotificationBundle\Notify\Severity;
+use LogicException;
 use Psr\Clock\ClockInterface;
 
 /**
  * Works on the connection, not on the entity manager: a notification must not flush the changes of whoever sends it,
  * and it must work when the entity manager is closed (a failed message).
  *
- * The entities only describe the tables.
+ * The entities only describe the tables: their names and columns are asked from Doctrine.
  */
 class NotificationStore
 {
-    private const string TABLE = 'hg_notification';
-    private const string RECIPIENT = 'hg_notification_recipient';
-    private const string READ = 'hg_notification_read';
-
     /** a lasting trouble that is still there becomes unread again after this long */
     private const string REMIND_AFTER = '-1 day';
 
+    /** @var array<class-string, TableMap> */
+    private array $maps = [];
+
     public function __construct(
-        private readonly Connection $connection,
+        private readonly ManagerRegistry $registry,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -41,45 +46,54 @@ class NotificationStore
      */
     public function save(Notice $notice, ?string $role, array $users): void
     {
-        $this->connection->transactional(function () use ($notice, $role, $users): void {
+        $this->connection()->transactional(function (Connection $connection) use ($notice, $role, $users): void {
             $now = $this->clock->now();
-            $open = $this->connection->fetchAssociative(
-                'SELECT id, severity, occurrences, renewed_occurrence, params, updated_at FROM ' . self::TABLE . ' WHERE notice_key = ? AND resolved_at IS NULL ORDER BY id DESC',
+            $n = $this->map(Notification::class);
+            $open = $connection->fetchAssociative(
+                sprintf(
+                    'SELECT %s FROM %s n WHERE n.%s = ? AND n.%s IS NULL ORDER BY n.%s DESC',
+                    $n->select('n', 'id', 'severity', 'occurrences', 'renewedOccurrence', 'params', 'updatedAt'),
+                    $n->name,
+                    $n->column('key'),
+                    $n->column('resolvedAt'),
+                    $n->column('id')
+                ),
                 [$notice->key]
             );
             $data = [
-                'notice_key' => $notice->key,
+                'key' => $notice->key,
                 'title' => $notice->title,
                 'params' => $notice->params,
                 'domain' => $notice->domain,
                 'severity' => $notice->severity->value,
                 'detail' => null === $notice->detail ? null : mb_substr($notice->detail, 0, 500),
                 'route' => $notice->route,
-                'route_params' => $notice->routeParameters,
+                'routeParams' => $notice->routeParameters,
                 'role' => $role,
                 'occurrences' => false === $open ? 1 : (int) $open['occurrences'] + 1,
-                'updated_at' => $now,
+                'updatedAt' => $now,
             ];
-            $types = ['params' => Types::JSON, 'route_params' => Types::JSON, 'updated_at' => Types::DATETIME_IMMUTABLE, 'created_at' => Types::DATETIME_IMMUTABLE];
+            $types = $n->row(['params' => Types::JSON, 'routeParams' => Types::JSON, 'updatedAt' => Types::DATETIME_IMMUTABLE, 'createdAt' => Types::DATETIME_IMMUTABLE]);
 
             if (false !== $open && $notice->standing) {
                 $data['occurrences'] = (int) $open['occurrences'];
-                $data['renewed_occurrence'] = (int) $open['renewed_occurrence'];
+                $data['renewedOccurrence'] = (int) $open['renewedoccurrence'];
                 if ($notice->severity->value > (int) $open['severity'] || (array) json_decode((string) $open['params'], true) !== $notice->params) {
-                    $this->connection->delete(self::READ, ['notification_id' => (int) $open['id']]);
+                    $read = $this->map(NotificationRead::class);
+                    $connection->delete($read->name, $read->row(['notification' => (int) $open['id']]));
                 }
             } elseif (false !== $open) {
-                $last = $this->date((string) $open['updated_at']);
+                $last = $this->date((string) $open['updatedat']);
                 $renew = $notice->renew || $notice->severity->value > (int) $open['severity'] || $last <= $now->modify(self::REMIND_AFTER);
-                $data['renewed_occurrence'] = $renew ? $data['occurrences'] : (int) $open['renewed_occurrence'];
+                $data['renewedOccurrence'] = $renew ? $data['occurrences'] : (int) $open['renewedoccurrence'];
             }
 
             if (false === $open) {
-                $this->connection->insert(self::TABLE, $data + ['renewed_occurrence' => 1, 'created_at' => $now], $types);
-                $id = (int) $this->connection->lastInsertId();
+                $connection->insert($n->name, $n->row($data + ['renewedOccurrence' => 1, 'createdAt' => $now]), $types);
+                $id = (int) $connection->lastInsertId();
             } else {
                 $id = (int) $open['id'];
-                $this->connection->update(self::TABLE, $data, ['id' => $id], $types);
+                $connection->update($n->name, $n->row($data), $n->row(['id' => $id]), $types);
             }
 
             $this->writeRecipients($id, $users);
@@ -93,9 +107,14 @@ class NotificationStore
      */
     public function setAudience(string $key, ?string $role, array $users): void
     {
-        $this->connection->transactional(function () use ($key, $role, $users): void {
-            foreach ($this->connection->fetchFirstColumn('SELECT id FROM ' . self::TABLE . ' WHERE notice_key = ? AND resolved_at IS NULL', [$key]) as $id) {
-                $this->connection->update(self::TABLE, ['role' => $role], ['id' => (int) $id]);
+        $this->connection()->transactional(function (Connection $connection) use ($key, $role, $users): void {
+            $n = $this->map(Notification::class);
+            $ids = $connection->fetchFirstColumn(
+                sprintf('SELECT %s FROM %s WHERE %s = ? AND %s IS NULL', $n->column('id'), $n->name, $n->column('key'), $n->column('resolvedAt')),
+                [$key]
+            );
+            foreach ($ids as $id) {
+                $connection->update($n->name, $n->row(['role' => $role]), $n->row(['id' => (int) $id]));
                 $this->writeRecipients((int) $id, $users);
             }
         });
@@ -106,8 +125,9 @@ class NotificationStore
      */
     public function resolve(string $key): void
     {
-        $this->connection->executeStatement(
-            'UPDATE ' . self::TABLE . ' SET resolved_at = ? WHERE notice_key = ? AND resolved_at IS NULL',
+        $n = $this->map(Notification::class);
+        $this->connection()->executeStatement(
+            sprintf('UPDATE %s SET %3$s = ? WHERE %2$s = ? AND %3$s IS NULL', $n->name, $n->column('key'), $n->column('resolvedAt')),
             [$this->clock->now(), $key],
             [Types::DATETIME_IMMUTABLE]
         );
@@ -124,18 +144,23 @@ class NotificationStore
      */
     public function find(string $user, array $roles, bool $openOnly = true, int $limit = 100, ?int $id = null): array
     {
+        $n = $this->map(Notification::class);
+        $read = $this->map(NotificationRead::class);
         $query = $this->visible($user, $roles)
-            ->select('n.*', 'r.seen_occurrences', 'r.shown_count')
-            ->leftJoin('n', self::READ, 'r', 'r.notification_id = n.id AND r.user_identifier = :user')
-            ->orderBy('n.updated_at', 'DESC')
-            ->addOrderBy('n.id', 'DESC')
+            ->select(
+                $n->select('n', 'id', 'title', 'params', 'domain', 'severity', 'detail', 'route', 'routeParams', 'occurrences', 'renewedOccurrence', 'updatedAt', 'resolvedAt'),
+                $read->select('r', 'seenOccurrences', 'shownCount')
+            )
+            ->leftJoin('n', $read->name, 'r', sprintf('r.%s = n.%s AND r.%s = :user', $read->column('notification'), $n->column('id'), $read->column('userIdentifier')))
+            ->orderBy('n.' . $n->column('updatedAt'), 'DESC')
+            ->addOrderBy('n.' . $n->column('id'), 'DESC')
             ->setMaxResults($limit)
         ;
         if ($openOnly) {
-            $query->andWhere('n.resolved_at IS NULL');
+            $query->andWhere(sprintf('n.%s IS NULL', $n->column('resolvedAt')));
         }
         if (null !== $id) {
-            $query->andWhere('n.id = :id')->setParameter('id', $id, ParameterType::INTEGER);
+            $query->andWhere(sprintf('n.%s = :id', $n->column('id')))->setParameter('id', $id, ParameterType::INTEGER);
         }
 
         return array_map($this->view(...), $query->executeQuery()->fetchAllAssociative());
@@ -148,10 +173,21 @@ class NotificationStore
      */
     public function countUnread(string $user, array $roles): int
     {
+        $n = $this->map(Notification::class);
+        $read = $this->map(NotificationRead::class);
+
         return (int) $this->visible($user, $roles)
-            ->select('COUNT(n.id)')
-            ->andWhere('n.resolved_at IS NULL')
-            ->andWhere('NOT EXISTS (SELECT 1 FROM ' . self::READ . ' r WHERE r.notification_id = n.id AND r.user_identifier = :user AND r.seen_occurrences >= n.renewed_occurrence)')
+            ->select(sprintf('COUNT(n.%s)', $n->column('id')))
+            ->andWhere(sprintf('n.%s IS NULL', $n->column('resolvedAt')))
+            ->andWhere(sprintf(
+                'NOT EXISTS (SELECT 1 FROM %s r WHERE r.%s = n.%s AND r.%s = :user AND r.%s >= n.%s)',
+                $read->name,
+                $read->column('notification'),
+                $n->column('id'),
+                $read->column('userIdentifier'),
+                $read->column('seenOccurrences'),
+                $n->column('renewedOccurrence')
+            ))
             ->executeQuery()
             ->fetchOne()
         ;
@@ -164,8 +200,20 @@ class NotificationStore
      */
     public function markRead(int $id, string $user): void
     {
-        $row = $this->connection->fetchAssociative(
-            'SELECT n.occurrences, n.renewed_occurrence, r.seen_occurrences, r.shown_count FROM ' . self::TABLE . ' n LEFT JOIN ' . self::READ . ' r ON r.notification_id = n.id AND r.user_identifier = ? WHERE n.id = ?',
+        $n = $this->map(Notification::class);
+        $read = $this->map(NotificationRead::class);
+        $row = $this->connection()->fetchAssociative(
+            sprintf(
+                'SELECT %s, %s FROM %s n LEFT JOIN %s r ON r.%s = n.%s AND r.%s = ? WHERE n.%s = ?',
+                $n->select('n', 'occurrences', 'renewedOccurrence'),
+                $read->select('r', 'seenOccurrences', 'shownCount'),
+                $n->name,
+                $read->name,
+                $read->column('notification'),
+                $n->column('id'),
+                $read->column('userIdentifier'),
+                $n->column('id')
+            ),
             [$user, $id]
         );
         if (false === $row) {
@@ -173,15 +221,16 @@ class NotificationStore
         }
 
         $data = [
-            'seen_occurrences' => (int) $row['occurrences'],
-            'shown_count' => $this->count($row),
-            'read_at' => $this->clock->now(),
+            'seenOccurrences' => (int) $row['occurrences'],
+            'shownCount' => $this->count($row),
+            'readAt' => $this->clock->now(),
         ];
-        $types = ['read_at' => Types::DATETIME_IMMUTABLE];
-        if (null === $row['seen_occurrences']) {
-            $this->connection->insert(self::READ, $data + ['notification_id' => $id, 'user_identifier' => $user], $types);
+        $types = $read->row(['readAt' => Types::DATETIME_IMMUTABLE]);
+        $key = ['notification' => $id, 'userIdentifier' => $user];
+        if (null === $row['seenoccurrences']) {
+            $this->connection()->insert($read->name, $read->row($data + $key), $types);
         } else {
-            $this->connection->update(self::READ, $data, ['notification_id' => $id, 'user_identifier' => $user], $types);
+            $this->connection()->update($read->name, $read->row($data), $read->row($key), $types);
         }
     }
 
@@ -204,8 +253,9 @@ class NotificationStore
      */
     public function resolveById(int $id): void
     {
-        $this->connection->executeStatement(
-            'UPDATE ' . self::TABLE . ' SET resolved_at = ? WHERE id = ? AND resolved_at IS NULL',
+        $n = $this->map(Notification::class);
+        $this->connection()->executeStatement(
+            sprintf('UPDATE %s SET %3$s = ? WHERE %2$s = ? AND %3$s IS NULL', $n->name, $n->column('id'), $n->column('resolvedAt')),
             [$this->clock->now(), $id],
             [Types::DATETIME_IMMUTABLE, ParameterType::INTEGER]
         );
@@ -218,12 +268,19 @@ class NotificationStore
      */
     public function prune(DateTimeImmutable $before): int
     {
-        return $this->connection->transactional(function () use ($before): int {
-            $ids = array_map(intval(...), $this->connection->fetchFirstColumn('SELECT id FROM ' . self::TABLE . ' WHERE updated_at < ?', [$before], [Types::DATETIME_IMMUTABLE]));
+        return $this->connection()->transactional(function (Connection $connection) use ($before): int {
+            $n = $this->map(Notification::class);
+            $read = $this->map(NotificationRead::class);
+            $recipient = $this->map(NotificationRecipient::class);
+            $ids = array_map(intval(...), $connection->fetchFirstColumn(
+                sprintf('SELECT %s FROM %s WHERE %s < ?', $n->column('id'), $n->name, $n->column('updatedAt')),
+                [$before],
+                [Types::DATETIME_IMMUTABLE]
+            ));
             foreach (array_chunk($ids, 500) as $chunk) {
                 // not left to the database: the foreign keys may be off
-                foreach ([self::READ => 'notification_id', self::RECIPIENT => 'notification_id', self::TABLE => 'id'] as $table => $column) {
-                    $this->connection->executeStatement(sprintf('DELETE FROM %s WHERE %s IN (?)', $table, $column), [$chunk], [ArrayParameterType::INTEGER]);
+                foreach ([[$read, 'notification'], [$recipient, 'notification'], [$n, 'id']] as [$map, $field]) {
+                    $connection->executeStatement(sprintf('DELETE FROM %s WHERE %s IN (?)', $map->name, $map->column($field)), [$chunk], [ArrayParameterType::INTEGER]);
                 }
             }
 
@@ -238,14 +295,17 @@ class NotificationStore
      */
     private function visible(string $user, array $roles): QueryBuilder
     {
-        $mine = 'EXISTS (SELECT 1 FROM ' . self::RECIPIENT . ' p WHERE p.notification_id = n.id AND p.user_identifier = :user)';
-        $query = $this->connection->createQueryBuilder()->from(self::TABLE, 'n')->setParameter('user', $user);
+        $n = $this->map(Notification::class);
+        $recipient = $this->map(NotificationRecipient::class);
+        $named = sprintf('SELECT 1 FROM %s p WHERE p.%s = n.%s', $recipient->name, $recipient->column('notification'), $n->column('id'));
+        $mine = sprintf('EXISTS (%s AND p.%s = :user)', $named, $recipient->column('userIdentifier'));
+        $query = $this->connection()->createQueryBuilder()->from($n->name, 'n')->setParameter('user', $user);
         if ([] === $roles) {
             return $query->where($mine);
         }
 
         return $query
-            ->where($mine . ' OR (n.role IN (:roles) AND NOT EXISTS (SELECT 1 FROM ' . self::RECIPIENT . ' a WHERE a.notification_id = n.id))')
+            ->where(sprintf('%s OR (n.%s IN (:roles) AND NOT EXISTS (%s))', $mine, $n->column('role'), $named))
             ->setParameter('roles', $roles, ArrayParameterType::STRING)
         ;
     }
@@ -257,9 +317,10 @@ class NotificationStore
      */
     private function writeRecipients(int $id, array $users): void
     {
-        $this->connection->delete(self::RECIPIENT, ['notification_id' => $id]);
+        $recipient = $this->map(NotificationRecipient::class);
+        $this->connection()->delete($recipient->name, $recipient->row(['notification' => $id]));
         foreach ($users as $user) {
-            $this->connection->insert(self::RECIPIENT, ['notification_id' => $id, 'user_identifier' => $user]);
+            $this->connection()->insert($recipient->name, $recipient->row(['notification' => $id, 'userIdentifier' => $user]));
         }
     }
 
@@ -278,10 +339,10 @@ class NotificationStore
             Severity::from((int) $row['severity']),
             null === $row['detail'] ? null : (string) $row['detail'],
             null === $row['route'] ? null : (string) $row['route'],
-            (array) json_decode((string) $row['route_params'], true),
+            (array) json_decode((string) $row['routeparams'], true),
             $this->count($row),
-            $this->date((string) $row['updated_at']),
-            null === $row['resolved_at'] ? null : $this->date((string) $row['resolved_at']),
+            $this->date((string) $row['updatedat']),
+            null === $row['resolvedat'] ? null : $this->date((string) $row['resolvedat']),
             $this->isRead($row),
         );
     }
@@ -291,7 +352,7 @@ class NotificationStore
      */
     private function isRead(array $row): bool
     {
-        return null !== $row['seen_occurrences'] && (int) $row['seen_occurrences'] >= (int) $row['renewed_occurrence'];
+        return null !== $row['seenoccurrences'] && (int) $row['seenoccurrences'] >= (int) $row['renewedoccurrence'];
     }
 
     /**
@@ -303,12 +364,12 @@ class NotificationStore
     private function count(array $row): int
     {
         $count = (int) $row['occurrences'];
-        if (null === $row['seen_occurrences']) {
+        if (null === $row['seenoccurrences']) {
             return $count;
         }
-        $since = $count - (int) $row['seen_occurrences'];
+        $since = $count - (int) $row['seenoccurrences'];
 
-        return $this->isRead($row) ? (int) $row['shown_count'] + $since : $since;
+        return $this->isRead($row) ? (int) $row['showncount'] + $since : $since;
     }
 
     /**
@@ -316,6 +377,32 @@ class NotificationStore
      */
     private function date(string $value): DateTimeImmutable
     {
-        return $this->connection->convertToPHPValue($value, Types::DATETIME_IMMUTABLE);
+        return $this->connection()->convertToPHPValue($value, Types::DATETIME_IMMUTABLE);
+    }
+
+    private function manager(): EntityManagerInterface
+    {
+        // asking for names does not need an open entity manager
+        $manager = $this->registry->getManagerForClass(Notification::class);
+        if (!$manager instanceof EntityManagerInterface) {
+            throw new LogicException('The entities of the notifications are not mapped.');
+        }
+
+        return $manager;
+    }
+
+    private function connection(): Connection
+    {
+        return $this->manager()->getConnection();
+    }
+
+    /**
+     * @param class-string $class
+     *
+     * @throws Exception
+     */
+    private function map(string $class): TableMap
+    {
+        return $this->maps[$class] ??= TableMap::of($this->manager(), $this->manager()->getClassMetadata($class));
     }
 }

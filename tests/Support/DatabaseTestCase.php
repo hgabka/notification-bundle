@@ -7,6 +7,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
 use Doctrine\ORM\Tools\SchemaTool;
+use Doctrine\Persistence\ManagerRegistry;
 use Hgabka\NotificationBundle\Notify\Notifier;
 use Hgabka\NotificationBundle\Store\NotificationStore;
 use PHPUnit\Framework\TestCase;
@@ -32,10 +33,17 @@ abstract class DatabaseTestCase extends TestCase
         $config->enableNativeLazyObjects(true);
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config);
         $manager = new EntityManager($this->connection, $config);
+        $this->customize($manager);
         new SchemaTool($manager)->createSchema($manager->getMetadataFactory()->getAllMetadata());
 
         $this->clock = new MockClock('2026-05-01 10:00:00');
-        $this->store = new NotificationStore($this->connection, $this->clock);
+        $registry = self::createStub(ManagerRegistry::class);
+        $registry->method('getManagerForClass')->willReturn($manager);
+        $this->store = new NotificationStore($registry, $this->clock);
         $this->notifier = new Notifier($this->store, 'ROLE_SUPER_ADMIN');
+    }
+
+    protected function customize(EntityManager $manager): void
+    {
     }
 }

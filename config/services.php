@@ -10,6 +10,6 @@ return static function (ContainerConfigurator $container): void {
     ;
 
     $services->load('Hgabka\\NotificationBundle\\', '../src/')
-        ->exclude('../src/{Entity,Notify/Notice.php,Notify/Severity.php,Source,Store/NotificationView.php,HgabkaNotificationBundle.php}')
+        ->exclude('../src/{Entity,Notify/Notice.php,Notify/Severity.php,Source,Store/{NotificationView,TableMap}.php,HgabkaNotificationBundle.php}')
     ;
 };
