@@ -91,6 +91,7 @@ notification:
 | `route`, `routeParameters` | | ide visz a kattintás; nélküle az értesítés nem link |
 | `role` | | ezt a szerepkört megkapók látják, ha nincs `recipients`; üresen a `default_role` |
 | `recipients` | | `UserInterface` objektumok vagy azonosítók; ha van, **csak ők** látják |
+| `type` | | a fajtája, ezt lehet némítani (pl. `applications`); nélküle a `title` |
 | `detail` | | rövid kiegészítő sor (legfeljebb 500 karakter), személyes adat nélkül |
 | `renew` | | `true`: minden hívásra újra olvasatlan |
 
@@ -140,6 +141,27 @@ A kulcs mondja meg, mi tartozik össze:
 | `applications` | az egész rendszerre egy sor |
 
 Akiknek más a címzettjük, azoknak más kulcs kell: azonos kulcsnál a későbbi hívás lecseréli a címzetteket.
+
+## Némítás típus szerint
+
+Minden felhasználó kikapcsolhatja magának, amiről nem akar értesülni: a listán a sor „Ilyeneket ne jelezzen” gombjával, vagy a lista alatti kapcsolókkal. A némított értesítés nem számít a csengőben és nincs a lenyílóban, a listán szürkén látszik. Másokat nem érint, a visszakapcsolás után a még nyitott ügyek újra megjelennek. Ez a hibákra és a név szerint címzettekre is áll.
+
+A típus a `Notice` `type` mezője; a beépített forrásoké `cron`, `mail`, `links`, `messenger`, `exceptions`. A projekt a sajátjainak nevet adhat, és megtilthatja a némítást:
+
+```php
+final class ApplicationTypes implements NotificationTypeProviderInterface
+{
+    public function types(): iterable
+    {
+        yield new NotificationType('applications', 'notification.type.applications', role: 'ROLE_APPLICATION_ADMIN');
+        yield new NotificationType('security', 'notification.type.security', mutable: false);
+    }
+}
+```
+
+Meg nem nevezett típus a kapcsolóknál a legutóbbi értesítése szövegével látszik. A projekt szolgáltatója a beépített típus nevét is felülírhatja.
+
+**Frissítés 8.2-re:** migráció kell (`hg_notification.notice_type` oszlop, `hg_notification_mute` tábla).
 
 ## A felület
 

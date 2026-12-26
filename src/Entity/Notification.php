@@ -23,6 +23,10 @@ class Notification
     #[ORM\Column(name: 'notice_key', length: 190)]
     private string $key = '';
 
+    /** what kind of matter it is (for muting); null: the title says it */
+    #[ORM\Column(name: 'notice_type', length: 190, nullable: true)]
+    private ?string $type = null;
+
     #[ORM\Column(length: 255)]
     private string $title = '';
 

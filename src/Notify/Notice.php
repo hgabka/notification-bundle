@@ -21,6 +21,7 @@ final readonly class Notice
      * @param bool                           $renew           unread again at every notice (an event, not a lasting trouble)
      * @param bool                           $standing        a state reported again and again: not counted, and unread again only
      *                                                        when the params or a worse severity say it has changed
+     * @param null|string                    $type            what kind of matter it is, a user may mute it; null: the title
      */
     public function __construct(
         public string $key,
@@ -35,6 +36,7 @@ final readonly class Notice
         public string $domain = 'messages',
         public bool $renew = false,
         public bool $standing = false,
+        public ?string $type = null,
     ) {
     }
 }

@@ -12,6 +12,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Hgabka\NotificationBundle\Entity\Notification;
+use Hgabka\NotificationBundle\Entity\NotificationMute;
 use Hgabka\NotificationBundle\Entity\NotificationRead;
 use Hgabka\NotificationBundle\Entity\NotificationRecipient;
 use Hgabka\NotificationBundle\Notify\Notice;
@@ -62,6 +63,7 @@ class NotificationStore
             );
             $data = [
                 'key' => $notice->key,
+                'type' => null === $notice->type ? null : mb_substr($notice->type, 0, 190),
                 'title' => $notice->title,
                 'params' => $notice->params,
                 'domain' => $notice->domain,
@@ -136,19 +138,20 @@ class NotificationStore
     /**
      * The newest first; only what the user may see.
      *
-     * @param list<string> $roles the reachable roles of the user
+     * @param list<string> $roles   the reachable roles of the user
+     * @param list<string> $without types left out (muted)
      *
      * @throws Exception
      *
      * @return list<NotificationView>
      */
-    public function find(string $user, array $roles, bool $openOnly = true, int $limit = 100, ?int $id = null): array
+    public function find(string $user, array $roles, bool $openOnly = true, int $limit = 100, ?int $id = null, array $without = []): array
     {
         $n = $this->map(Notification::class);
         $read = $this->map(NotificationRead::class);
         $query = $this->visible($user, $roles)
             ->select(
-                $n->select('n', 'id', 'title', 'params', 'domain', 'severity', 'detail', 'route', 'routeParams', 'occurrences', 'renewedOccurrence', 'updatedAt', 'resolvedAt'),
+                $n->select('n', 'id', 'type', 'title', 'params', 'domain', 'severity', 'detail', 'route', 'routeParams', 'occurrences', 'renewedOccurrence', 'updatedAt', 'resolvedAt'),
                 $read->select('r', 'seenOccurrences', 'shownCount')
             )
             ->leftJoin('n', $read->name, 'r', sprintf('r.%s = n.%s AND r.%s = :user', $read->column('notification'), $n->column('id'), $read->column('userIdentifier')))
@@ -156,6 +159,7 @@ class NotificationStore
             ->addOrderBy('n.' . $n->column('id'), 'DESC')
             ->setMaxResults($limit)
         ;
+        $this->leaveOut($query, $without);
         if ($openOnly) {
             $query->andWhere(sprintf('n.%s IS NULL', $n->column('resolvedAt')));
         }
@@ -168,15 +172,19 @@ class NotificationStore
 
     /**
      * @param list<string> $roles
+     * @param list<string> $without types left out (muted)
      *
      * @throws Exception
      */
-    public function countUnread(string $user, array $roles): int
+    public function countUnread(string $user, array $roles, array $without = []): int
     {
         $n = $this->map(Notification::class);
         $read = $this->map(NotificationRead::class);
 
-        return (int) $this->visible($user, $roles)
+        $query = $this->visible($user, $roles);
+        $this->leaveOut($query, $without);
+
+        return (int) $query
             ->select(sprintf('COUNT(n.%s)', $n->column('id')))
             ->andWhere(sprintf('n.%s IS NULL', $n->column('resolvedAt')))
             ->andWhere(sprintf(
@@ -191,6 +199,36 @@ class NotificationStore
             ->executeQuery()
             ->fetchOne()
         ;
+    }
+
+    /**
+     * @throws Exception
+     *
+     * @return list<string>
+     */
+    public function mutedTypes(string $user): array
+    {
+        $mute = $this->map(NotificationMute::class);
+
+        return array_map(strval(...), $this->connection()->fetchFirstColumn(
+            sprintf('SELECT %s FROM %s WHERE %s = ?', $mute->column('type'), $mute->name, $mute->column('userIdentifier')),
+            [$user]
+        ));
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function setMuted(string $user, string $type, bool $muted): void
+    {
+        $mute = $this->map(NotificationMute::class);
+        $key = $mute->row(['userIdentifier' => $user, 'type' => $type]);
+        $this->connection()->transactional(static function (Connection $connection) use ($mute, $key, $muted): void {
+            $connection->delete($mute->name, $key);
+            if ($muted) {
+                $connection->insert($mute->name, $key);
+            }
+        });
     }
 
     /**
@@ -311,6 +349,22 @@ class NotificationStore
     }
 
     /**
+     * @param list<string> $types
+     *
+     * @throws Exception
+     */
+    private function leaveOut(QueryBuilder $query, array $types): void
+    {
+        if ([] === $types) {
+            return;
+        }
+
+        $n = $this->map(Notification::class);
+        $query->andWhere(sprintf('COALESCE(n.%s, n.%s) NOT IN (:without)', $n->column('type'), $n->column('title')))
+            ->setParameter('without', $types, ArrayParameterType::STRING);
+    }
+
+    /**
      * @param list<string> $users
      *
      * @throws Exception
@@ -344,6 +398,7 @@ class NotificationStore
             $this->date((string) $row['updatedat']),
             null === $row['resolvedat'] ? null : $this->date((string) $row['resolvedat']),
             $this->isRead($row),
+            (string) ($row['type'] ?? $row['title']),
         );
     }
 

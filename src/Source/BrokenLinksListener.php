@@ -49,6 +49,7 @@ final readonly class BrokenLinksListener
             route: 'HgabkaNodeBundle_broken_links',
             role: $this->role,
             recipients: $this->users,
+            type: 'links',
             standing: true,
         ));
     }

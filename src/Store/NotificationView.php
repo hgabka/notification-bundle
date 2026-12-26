@@ -27,6 +27,7 @@ final readonly class NotificationView
         public DateTimeImmutable $updatedAt,
         public ?DateTimeImmutable $resolvedAt,
         public bool $read,
+        public string $type = '',
     ) {
     }
 }

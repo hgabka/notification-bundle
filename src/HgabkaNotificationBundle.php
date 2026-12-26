@@ -76,6 +76,7 @@ class HgabkaNotificationBundle extends AbstractBundle
 
         $container->import('../config/services.php');
 
+        $types = [];
         foreach (self::SOURCES as $name => [$listener, $event]) {
             $source = $config['sources'][$name];
             $parameters
@@ -85,8 +86,10 @@ class HgabkaNotificationBundle extends AbstractBundle
             // only where what it listens to is installed
             if ($source['enabled'] && class_exists($event)) {
                 $container->services()->set($listener)->autowire()->autoconfigure();
+                $types[$name] = ['role' => $source['role'], 'users' => $source['users']];
             }
         }
+        $parameters->set('hgabka_notification.builtin_types', $types);
     }
 
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void

@@ -30,7 +30,8 @@
             <table class="table table-hover">
                 <tbody>
                     {% for notification in notifications %}
-                        <tr>
+                        {% set is_muted = notification.type in muted %}
+                        <tr{% if is_muted %} style="opacity: 0.55;"{% endif %}>
                             <td>
                                 {# a link only where there is somewhere to go #}
                                 {% if notification.route %}
@@ -40,6 +41,15 @@
                                 {% endif %}
                             </td>
                             <td class="text-right" style="vertical-align: middle; white-space: nowrap;">
+                                {% if is_muted %}
+                                    <span class="label label-default">{{ 'hg_notification.muted'|trans }}</span>
+                                {% endif %}
+                                {% if notification.type not in unmutable %}
+                                    <form method="post" action="{{ path(is_muted ? 'hgabka_notification_unmute' : 'hgabka_notification_mute', {id: notification.id}) }}" style="display: inline-block;">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('hg_notification') }}">
+                                        <button class="btn btn-link btn-sm" type="submit">{{ (is_muted ? 'hg_notification.unmute' : 'hg_notification.mute')|trans }}</button>
+                                    </form>
+                                {% endif %}
                                 {% if notification.resolvedAt %}
                                     <span class="label label-success">{{ 'hg_notification.resolved'|trans }}</span>
                                 {% else %}
@@ -63,4 +73,34 @@
             </table>
         </div>
     </div>
+
+    {% if types %}
+        <form class="box box-default" method="post" action="{{ path('hgabka_notification_types') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('hg_notification') }}">
+            <div class="box-header with-border">
+                <h3 class="box-title">{{ 'hg_notification.settings'|trans }}</h3>
+            </div>
+            <div class="box-body">
+                <p class="text-muted">{{ 'hg_notification.settings_help'|trans }}</p>
+                {% for name, offered in types %}
+                    <div class="checkbox">
+                        <label>
+                            <input type="checkbox" name="types[]" value="{{ name }}"{{ offered.muted ? '' : ' checked' }}{{ name in unmutable ? ' disabled' : '' }}>
+                            {# a kind nobody has named is shown by its latest notification #}
+                            {% if offered.type %}
+                                {{ offered.type.label|trans({}, offered.type.domain) }}
+                            {% elseif offered.example %}
+                                {{ offered.example.title|trans(offered.example.params|merge({'%count%': offered.example.count}), offered.example.domain) }}
+                            {% else %}
+                                {{ name|trans }}
+                            {% endif %}
+                        </label>
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="box-footer">
+                <button class="btn btn-primary" type="submit">{{ 'hg_notification.save'|trans }}</button>
+            </div>
+        </form>
+    {% endif %}
 {% endblock %}

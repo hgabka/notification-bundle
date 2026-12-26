@@ -49,6 +49,7 @@ final readonly class MessengerFailureListener
             severity: Severity::Error,
             role: $this->role,
             recipients: $this->users,
+            type: 'messenger',
             detail: $this->shortName($error::class),
             renew: true,
         ));

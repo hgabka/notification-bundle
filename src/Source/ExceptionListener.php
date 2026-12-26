@@ -53,6 +53,7 @@ final readonly class ExceptionListener
             severity: Severity::Error,
             role: $this->role,
             recipients: $this->users,
+            type: 'exceptions',
             detail: basename($error->getFile()) . ':' . $error->getLine(),
         ));
     }

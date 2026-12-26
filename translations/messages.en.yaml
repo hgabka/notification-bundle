@@ -9,6 +9,18 @@ hg_notification:
     resolve: Close
     resolve_help: Dealt with; it leaves the bell of everyone
     resolved: Closed
+    mute: 'Do not tell me about these'
+    unmute: 'Tell me again'
+    muted: 'Muted'
+    settings: 'What the bell tells about'
+    settings_help: 'The kinds switched off do not count in the bell; they are still shown here in the list.'
+    save: 'Save'
+    type:
+        cron: 'Scheduled jobs in trouble'
+        mail: 'Mails not sent'
+        links: 'Broken links'
+        messenger: 'Failed background tasks'
+        exceptions: 'Errors of the site'
     source:
         mail: 'A mail could not be sent'
         links: 'Broken links in the content: %links%'

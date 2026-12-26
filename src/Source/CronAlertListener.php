@@ -42,6 +42,7 @@ final readonly class CronAlertListener
             route: 'admin_hgabka_cron_cronrun_list',
             role: $this->role,
             recipients: $this->users,
+            type: 'cron',
             detail: null === $code ? null : 'exit ' . $code,
             renew: true,
         ));

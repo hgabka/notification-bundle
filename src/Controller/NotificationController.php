@@ -4,6 +4,7 @@ namespace Hgabka\NotificationBundle\Controller;
 
 use Hgabka\NotificationBundle\Store\NotificationStore;
 use Hgabka\NotificationBundle\Twig\CurrentUser;
+use Hgabka\NotificationBundle\Type\NotificationTypes;
 use Sonata\AdminBundle\Templating\TemplateRegistryInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -17,6 +18,9 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Twig\Environment;
+
+use function in_array;
+use function is_string;
 
 /**
  * Everyone works on what is addressed to them: the store filters by the user, there is nothing else to grant.
@@ -34,6 +38,7 @@ final readonly class NotificationController
         private CsrfTokenManagerInterface $csrf,
         #[Autowire(service: 'sonata.admin.global_template_registry')]
         private TemplateRegistryInterface $templates,
+        private NotificationTypes $types,
     ) {
     }
 
@@ -46,6 +51,9 @@ final readonly class NotificationController
             'base_template' => $this->templates->getTemplate('layout'),
             'notifications' => $this->store->find($user, $roles, !$all, 200),
             'all' => $all,
+            'muted' => $this->types->muted($user),
+            'unmutable' => $this->types->unmutable(),
+            'types' => $this->types->offered($user, $roles),
         ]));
     }
 
@@ -55,10 +63,11 @@ final readonly class NotificationController
     public function menu(): Response
     {
         [$user, $roles] = $this->user();
+        $muted = $this->types->muted($user);
 
         return new Response($this->twig->render('@HgabkaNotification/_menu.html.twig', [
-            'notifications' => $this->store->find($user, $roles, true, 10),
-            'unread' => $this->store->countUnread($user, $roles),
+            'notifications' => $this->store->find($user, $roles, true, 10, null, $muted),
+            'unread' => $this->store->countUnread($user, $roles, $muted),
         ]), headers: ['Cache-Control' => 'no-store']);
     }
 
@@ -114,6 +123,51 @@ final readonly class NotificationController
             throw new NotFoundHttpException();
         }
         $this->store->resolveById($id);
+
+        return new RedirectResponse($this->urls->generate('hgabka_notification_list'));
+    }
+
+    /**
+     * No more of the kind of this notification.
+     */
+    public function mute(Request $request, int $id): Response
+    {
+        return $this->setMuted($request, $id, true);
+    }
+
+    public function unmute(Request $request, int $id): Response
+    {
+        return $this->setMuted($request, $id, false);
+    }
+
+    /**
+     * The settings: the checked types are told, the others of the offered ones are muted.
+     */
+    public function types(Request $request): Response
+    {
+        [$user, $roles] = $this->user();
+        $this->checkToken($request);
+        $wanted = array_filter($request->request->all('types'), is_string(...));
+        $unmutable = $this->types->unmutable();
+        foreach (array_keys($this->types->offered($user, $roles)) as $type) {
+            // a number as an array key is an integer
+            $type = (string) $type;
+            if (!in_array($type, $unmutable, true)) {
+                $this->store->setMuted($user, $type, !in_array($type, $wanted, true));
+            }
+        }
+
+        return new RedirectResponse($this->urls->generate('hgabka_notification_list'));
+    }
+
+    private function setMuted(Request $request, int $id, bool $muted): Response
+    {
+        [$user, $roles] = $this->user();
+        $this->checkToken($request);
+        $notification = $this->store->find($user, $roles, false, 1, $id)[0] ?? throw new NotFoundHttpException();
+        if (!in_array($notification->type, $this->types->unmutable(), true)) {
+            $this->store->setMuted($user, $notification->type, $muted);
+        }
 
         return new RedirectResponse($this->urls->generate('hgabka_notification_list'));
     }

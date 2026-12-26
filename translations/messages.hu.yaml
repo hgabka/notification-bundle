@@ -9,6 +9,18 @@ hg_notification:
     resolve: Lezárás
     resolve_help: Elintézve; mindenkinek eltűnik a csengőből
     resolved: Lezárva
+    mute: 'Ilyeneket ne jelezzen'
+    unmute: 'Ismét jelezze'
+    muted: 'Némítva'
+    settings: 'Miről jelezzen a csengő'
+    settings_help: 'A kikapcsolt fajtájú értesítések nem számítanak a csengőben; itt, a listán továbbra is látszanak.'
+    save: 'Mentés'
+    type:
+        cron: 'Ütemezett feladatok hibái'
+        mail: 'Ki nem ment e-mailek'
+        links: 'Törött linkek'
+        messenger: 'Háttérfeladatok hibái'
+        exceptions: 'Hibák az oldalon'
     source:
         mail: 'Nem ment ki e-mail'
         links: 'Törött linkek a tartalomban: %links%'

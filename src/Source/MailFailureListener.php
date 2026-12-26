@@ -38,6 +38,7 @@ final readonly class MailFailureListener
             severity: Severity::Error,
             role: $this->role,
             recipients: $this->users,
+            type: 'mail',
             detail: false === $position ? $class : substr($class, $position + 1),
             renew: true,
         ));

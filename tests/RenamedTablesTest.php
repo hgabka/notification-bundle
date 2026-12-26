@@ -42,5 +42,7 @@ class RenamedTablesTest extends DatabaseTestCase
         $this->store->resolveById($this->store->find('anna', [])[0]->id);
         self::assertSame([], $this->store->find('anna', ['ROLE_SUPER_ADMIN']));
         self::assertSame(2, $this->store->prune($this->clock->now()->modify('+1 day')));
+        $this->store->setMuted('anna', 't', true);
+        self::assertSame(['t'], $this->store->mutedTypes('anna'));
     }
 }
