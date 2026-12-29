@@ -5,6 +5,9 @@ namespace Hgabka\NotificationBundle\Tests;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
 
+/**
+ * @coversNothing
+ */
 class TemplatesTest extends TestCase
 {
     /**

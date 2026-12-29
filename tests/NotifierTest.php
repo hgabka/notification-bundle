@@ -9,6 +9,9 @@ use Hgabka\NotificationBundle\Store\NotificationView;
 use Hgabka\NotificationBundle\Tests\Support\DatabaseTestCase;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 
+/**
+ * @coversNothing
+ */
 class NotifierTest extends DatabaseTestCase
 {
     public function testARoleNotificationIsSeenByThoseWithTheRole(): void

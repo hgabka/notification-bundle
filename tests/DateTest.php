@@ -7,6 +7,9 @@ use Hgabka\NotificationBundle\Twig\NotificationExtension;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
+/**
+ * @coversNothing
+ */
 class DateTest extends TestCase
 {
     public function testTheMonthIsWrittenOut(): void

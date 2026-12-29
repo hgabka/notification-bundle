@@ -19,8 +19,11 @@ use Symfony\Component\Clock\MockClock;
 abstract class DatabaseTestCase extends TestCase
 {
     protected Connection $connection;
+
     protected MockClock $clock;
+
     protected NotificationStore $store;
+
     protected Notifier $notifier;
 
     protected function setUp(): void

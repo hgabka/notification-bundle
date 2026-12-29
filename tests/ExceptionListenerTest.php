@@ -14,6 +14,9 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Throwable;
 
+/**
+ * @coversNothing
+ */
 class ExceptionListenerTest extends DatabaseTestCase
 {
     public function testTheFaultsOfTheServerAreToldOncePerPlace(): void

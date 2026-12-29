@@ -10,20 +10,11 @@ use Hgabka\NotificationBundle\Tests\Support\DatabaseTestCase;
 
 /**
  * A project may prefix its tables: the store has to follow.
+ *
+ * @coversNothing
  */
 class RenamedTablesTest extends DatabaseTestCase
 {
-    protected function customize(EntityManager $manager): void
-    {
-        $manager->getEventManager()->addEventListener(Events::loadClassMetadata, new class {
-            public function loadClassMetadata(LoadClassMetadataEventArgs $args): void
-            {
-                $metadata = $args->getClassMetadata();
-                $metadata->setPrimaryTable(['name' => 'app_' . $metadata->getTableName()]);
-            }
-        });
-    }
-
     public function testEveryOperationUsesTheNamesOfDoctrine(): void
     {
         $this->notifier->notify(new Notice(key: 'a', title: 't'));
@@ -44,5 +35,16 @@ class RenamedTablesTest extends DatabaseTestCase
         self::assertSame(2, $this->store->prune($this->clock->now()->modify('+1 day')));
         $this->store->setMuted('anna', 't', true);
         self::assertSame(['t'], $this->store->mutedTypes('anna'));
+    }
+
+    protected function customize(EntityManager $manager): void
+    {
+        $manager->getEventManager()->addEventListener(Events::loadClassMetadata, new class {
+            public function loadClassMetadata(LoadClassMetadataEventArgs $args): void
+            {
+                $metadata = $args->getClassMetadata();
+                $metadata->setPrimaryTable(['name' => 'app_' . $metadata->getTableName()]);
+            }
+        });
     }
 }

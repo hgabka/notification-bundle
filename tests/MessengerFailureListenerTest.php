@@ -10,6 +10,9 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 
+/**
+ * @coversNothing
+ */
 class MessengerFailureListenerTest extends DatabaseTestCase
 {
     public function testOnlyAFinalFailureIsToldWithoutTheTextOfTheError(): void
