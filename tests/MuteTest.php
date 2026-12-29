@@ -8,6 +8,9 @@ use Hgabka\NotificationBundle\Type\NotificationType;
 use Hgabka\NotificationBundle\Type\NotificationTypeProviderInterface;
 use Hgabka\NotificationBundle\Type\NotificationTypes;
 
+/**
+ * @coversNothing
+ */
 class MuteTest extends DatabaseTestCase
 {
     public function testAMutedTypeLeavesTheBellOfThatUserOnly(): void

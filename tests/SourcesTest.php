@@ -19,6 +19,9 @@ use RuntimeException;
 use Symfony\Component\Mailer\Event\FailedMessageEvent;
 use Symfony\Component\Mime\RawMessage;
 
+/**
+ * @coversNothing
+ */
 class SourcesTest extends DatabaseTestCase
 {
     public function testAJobInTroubleIsToldAndClosedWhenItIsWell(): void
