@@ -12,7 +12,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 #[AsCommand(name: 'hgabka:notifications:prune', description: 'Deletes the old notifications')]
-#[AsCronJob(schedule: '@daily', description: 'hg_notification.cron.prune')]
+#[AsCronJob(schedule: '@daily', description: 'hg_notification.cron.prune', title: 'hg_notification.cron.prune_title')]
 final class PruneCommand
 {
     public function __construct(

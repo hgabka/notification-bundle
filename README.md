@@ -226,3 +226,7 @@ A csengő a Sonata alap elrendezésének fejlécébe kerül, így az abból ör�
 ## 8.2.2
 
 - A Doctrine ORM elavulási figyelmeztetése megszűnt: az azonosító részét adó kapcsolatokról lekerült a hatástalan `nullable: false`. Sémaváltozás nincs.
+
+## 8.2.3
+
+- Az időzített feladat rövid, fordítható címet kapott, ezt mutatja a `hgabka/cron-bundle` adminja a parancsnév helyett. A `hgabka/utils-bundle` 8.23 vagy újabb kell.

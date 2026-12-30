@@ -32,4 +32,5 @@ hg_notification:
         exception: 'Error of a page: %exception%'
         messenger: 'A background task failed: %message%'
     cron:
+        prune_title: Notification cleanup
         prune: Deletes the old notifications
