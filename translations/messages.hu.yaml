@@ -32,4 +32,5 @@ hg_notification:
         exception: 'Hiba az oldalon: %exception%'
         messenger: 'Háttérfeladat hibázott: %message%'
     cron:
+        prune_title: Értesítések takarítása
         prune: A régi értesítések törlése
