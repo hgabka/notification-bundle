@@ -14,7 +14,7 @@ class NotificationRecipient
 {
     #[ORM\Id]
     #[ORM\ManyToOne(targetEntity: Notification::class)]
-    #[ORM\JoinColumn(name: 'notification_id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(name: 'notification_id', onDelete: 'CASCADE')]
     private ?Notification $notification = null;
 
     #[ORM\Id]

@@ -222,3 +222,7 @@ A csengő a Sonata alap elrendezésének fejlécébe kerül, így az abból ör�
 ## Törlés
 
 `bin/console hgabka:notifications:prune`. A `hgabka/cron-bundle` mellett naponta magától fut.
+
+## 8.2.2
+
+- A Doctrine ORM elavulási figyelmeztetése megszűnt: az azonosító részét adó kapcsolatokról lekerült a hatástalan `nullable: false`. Sémaváltozás nincs.
