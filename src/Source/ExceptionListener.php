@@ -32,7 +32,8 @@ final readonly class ExceptionListener
     ) {
     }
 
-    #[AsEventListener]
+    // after the logger bundle, which saves the row the notification links to
+    #[AsEventListener(priority: -16)]
     public function __invoke(ExceptionEvent $event): void
     {
         $error = $event->getThrowable();
@@ -46,11 +47,16 @@ final readonly class ExceptionListener
         $class = $error::class;
         $position = strrpos($class, '\\');
 
+        // the exception log of the logger bundle, if it saved one
+        $logId = $event->getRequest()->attributes->get('_hg_exception_log_id');
+
         $this->notifier->notify(new Notice(
             key: 'exception.' . sha1($class . '|' . $error->getFile() . '|' . $error->getLine()),
             title: 'hg_notification.source.exception',
             params: ['%exception%' => false === $position ? $class : substr($class, $position + 1)],
             severity: Severity::Error,
+            route: null === $logId ? null : 'admin_hgabka_logger_notify_show',
+            routeParameters: null === $logId ? [] : ['id' => $logId],
             role: $this->role,
             recipients: $this->users,
             type: 'exceptions',

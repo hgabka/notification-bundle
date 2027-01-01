@@ -2,6 +2,7 @@
 
 namespace Hgabka\NotificationBundle\Controller;
 
+use Hgabka\NotificationBundle\Security\RouteAccess;
 use Hgabka\NotificationBundle\Store\NotificationStore;
 use Hgabka\NotificationBundle\Twig\CurrentUser;
 use Hgabka\NotificationBundle\Type\NotificationTypes;
@@ -39,6 +40,7 @@ final readonly class NotificationController
         #[Autowire(service: 'sonata.admin.global_template_registry')]
         private TemplateRegistryInterface $templates,
         private NotificationTypes $types,
+        private RouteAccess $access,
     ) {
     }
 
@@ -49,7 +51,7 @@ final readonly class NotificationController
 
         return new Response($this->twig->render('@HgabkaNotification/list.html.twig', [
             'base_template' => $this->templates->getTemplate('layout'),
-            'notifications' => $this->store->find($user, $roles, !$all, 200),
+            'notifications' => $this->access->withoutForbidden($this->store->find($user, $roles, !$all, 200)),
             'all' => $all,
             'muted' => $this->types->muted($user),
             'unmutable' => $this->types->unmutable(),
@@ -80,7 +82,7 @@ final readonly class NotificationController
         $notification = $this->store->find($user, $roles, false, 1, $id)[0] ?? throw new NotFoundHttpException();
         $this->store->markRead($id, $user);
 
-        if (null !== $notification->route) {
+        if (null !== $notification->route && $this->access->isAllowed($notification->route)) {
             try {
                 return new RedirectResponse($this->urls->generate($notification->route, $notification->routeParameters));
             } catch (RoutingException) {

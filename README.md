@@ -183,6 +183,8 @@ Kódból küldött „állapot” jellegű értesítéshez a `Notice` `standing:
 
 **Kivételek** (alapból kikapcsolva): a kérések hibái, ugyanarról a `kernel.exception` eseményről, amelyet a `hgabka/logger-bundle` kivétel-értesítője is figyel (a logger bundle nem kell hozzá, és a beállításai erre nem hatnak). A kód egy helyén dobott, azonos osztályú kivétel egy sor, számlálóval. A 4xx hibák (nem található, tiltott, hibás kérés) nem kerülnek be. A kivétel szövege sem, csak az osztálya, a fájl és a sor. A logger `trigger()` metódusának kézi hívásai nem jelennek meg.
 
+Ha a `hgabka/logger-bundle` (8.16-tól) adatbázisba menti a kivételt, az értesítés a napló megfelelő sorára visz. A link csak annak jelenik meg, akinek joga van megnézni; ugyanez érvényes minden Sonata admin oldalra mutató értesítésre.
+
 ```yaml
 hgabka_notification:
     sources:
@@ -230,3 +232,8 @@ A csengő a Sonata alap elrendezésének fejlécébe kerül, így az abból ör�
 ## 8.2.3
 
 - Az időzített feladat rövid, fordítható címet kapott, ezt mutatja a `hgabka/cron-bundle` adminja a parancsnév helyett. A `hgabka/utils-bundle` 8.23 vagy újabb kell.
+
+## 8.3.0
+
+- A kivétel-értesítés a logger-bundle (8.16) kivétel-naplójának sorára visz.
+- Tiltott Sonata admin oldalra mutató értesítés link nélkül jelenik meg.
