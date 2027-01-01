@@ -30,4 +30,9 @@ final readonly class NotificationView
         public string $type = '',
     ) {
     }
+
+    public function withoutRoute(): self
+    {
+        return new self(...['route' => null, 'routeParameters' => []] + get_object_vars($this));
+    }
 }

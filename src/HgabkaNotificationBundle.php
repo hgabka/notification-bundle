@@ -75,6 +75,7 @@ class HgabkaNotificationBundle extends AbstractBundle
         ;
 
         $container->import('../config/services.php');
+        $container->services()->set(Security\RouteAccess::class)->autowire();
 
         $types = [];
         foreach (self::SOURCES as $name => [$listener, $event]) {

@@ -46,8 +46,20 @@ class ExceptionListenerTest extends DatabaseTestCase
         self::assertSame([], $this->store->find('bela', ['ROLE_DEV']));
     }
 
-    private function fire(ExceptionListener $listener, Throwable $error): void
+    public function testLinksToTheLogRowOfTheLoggerBundle(): void
     {
-        $listener(new ExceptionEvent($this->createStub(HttpKernelInterface::class), new Request(), HttpKernelInterface::MAIN_REQUEST, $error));
+        $request = new Request(attributes: ['_hg_exception_log_id' => 32]);
+        $this->fire(new ExceptionListener($this->notifier, 'ROLE_DEV'), new RuntimeException(), $request);
+
+        $view = $this->store->find('a', ['ROLE_DEV'])[0];
+        self::assertSame('admin_hgabka_logger_notify_show', $view->route);
+        self::assertSame(['id' => 32], $view->routeParameters);
+        self::assertNull($view->withoutRoute()->route);
+        self::assertSame($view->title, $view->withoutRoute()->title);
+    }
+
+    private function fire(ExceptionListener $listener, Throwable $error, ?Request $request = null): void
+    {
+        $listener(new ExceptionEvent($this->createStub(HttpKernelInterface::class), $request ?? new Request(), HttpKernelInterface::MAIN_REQUEST, $error));
     }
 }
