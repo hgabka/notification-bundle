@@ -225,15 +225,15 @@ A csengő a Sonata alap elrendezésének fejlécébe kerül, így az abból ör�
 
 `bin/console hgabka:notifications:prune`. A `hgabka/cron-bundle` mellett naponta magától fut.
 
-## 8.2.2
+## 8.3.0
 
-- A Doctrine ORM elavulási figyelmeztetése megszűnt: az azonosító részét adó kapcsolatokról lekerült a hatástalan `nullable: false`. Sémaváltozás nincs.
+- A kivétel-értesítés a logger-bundle (8.16) kivétel-naplójának sorára visz.
+- Tiltott Sonata admin oldalra mutató értesítés link nélkül jelenik meg.
 
 ## 8.2.3
 
 - Az időzített feladat rövid, fordítható címet kapott, ezt mutatja a `hgabka/cron-bundle` adminja a parancsnév helyett. A `hgabka/utils-bundle` 8.23 vagy újabb kell.
 
-## 8.3.0
+## 8.2.2
 
-- A kivétel-értesítés a logger-bundle (8.16) kivétel-naplójának sorára visz.
-- Tiltott Sonata admin oldalra mutató értesítés link nélkül jelenik meg.
+- A Doctrine ORM elavulási figyelmeztetése megszűnt: az azonosító részét adó kapcsolatokról lekerült a hatástalan `nullable: false`. Sémaváltozás nincs.
